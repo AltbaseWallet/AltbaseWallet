@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-08T15:08:08.029419+00:00",
+  "at": "2026-12-08T15:52:53.259169+00:00",
   "version": "0.1.16",
   "protectedSourceIncluded": false,
   "credentialScanPassed": true,
@@ -1161,8 +1161,8 @@
     },
     {
       "file": "electron/wallet-updater.cjs",
-      "size": 16001,
-      "sha256": "311bbfcc303fc18fa5b760d691313b2d6e3bd73f775adb2f2fae1a3c68c60c67"
+      "size": 18006,
+      "sha256": "3a2f577fb99968bccdc3cc28744e8e2ea91cfe20548f725e6005f02ac28f7751"
     },
     {
       "file": "eslint.config.js",
@@ -4521,8 +4521,8 @@
     },
     {
       "file": "tests/wallet-updater.test.cjs",
-      "size": 5255,
-      "sha256": "7084cc4977a88c59d5fb5e0d5fd573c5866ac30672619309d4f16a4a43204d3d"
+      "size": 6981,
+      "sha256": "ebf25acb44edd33af464b10421c2c886176625ad6abdaa123234069871a436a3"
     },
     {
       "file": "tests/xelis-submission.test.cjs",

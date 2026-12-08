@@ -13,6 +13,7 @@ const repository = 'AltbaseWallet/AltbaseWallet'
 const maxAssetBytes = 1024 ** 3
 const downloadIdleMilliseconds = 90_000
 const maxDownloadMilliseconds = 45 * 60_000
+const downloadPartBytes = 8 * 1024 ** 2
 const stableVersion = /^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/
 const archiveHost = url => url.hostname === 'github.com' || url.hostname === 'release-assets.githubusercontent.com'
   || url.hostname === 'objects.githubusercontent.com'
@@ -43,39 +44,85 @@ function chooseAsset(release, version, platform, kind) {
   return null
 }
 
+async function assetResponse(asset, request, signal, refresh, range) {
+  let url = new URL(asset.url)
+  for (let redirects = 0; redirects < 4; redirects++) {
+    if (url.protocol !== 'https:' || !archiveHost(url) || url.username || url.password || url.port) throw Error('Untrusted update download URL')
+    const response = await request(url, { signal, redirect: 'manual', headers: { Range: range, 'Accept-Encoding': 'identity' } })
+    refresh()
+    if (response.status < 300 || response.status >= 400) return response
+    const location = response.headers.get('location')
+    await response.body?.cancel()
+    if (!location) throw Error('Missing update download redirect')
+    url = new URL(location, url)
+  }
+  throw Error('Too many update download redirects')
+}
+
+async function fetchPart(asset, start, end, request, signal, refresh) {
+  const response = await assetResponse(asset, request, signal, refresh, `bytes=${start}-${end}`)
+  if (response.status === 200 && start === 0 && response.body) return { full: response.body }
+  if (response.status !== 206 || !response.body) {
+    await response.body?.cancel()
+    if (response.status === 408 || response.status === 429 || response.status >= 500) throw new TypeError('Temporary update download failure')
+    throw Error('Update download failed')
+  }
+  const bytes = end - start + 1
+  if (response.headers.get('content-range') !== `bytes ${start}-${end}/${asset.size}`) {
+    await response.body.cancel()
+    throw Error('Update download range mismatch')
+  }
+  const buffer = Buffer.allocUnsafe(bytes)
+  let offset = 0
+  for await (const chunk of Readable.fromWeb(response.body)) {
+    refresh()
+    if (offset + chunk.length > buffer.length) throw Error('Update download range size mismatch')
+    buffer.set(chunk, offset)
+    offset += chunk.length
+  }
+  if (offset !== bytes) throw new TypeError('Incomplete update download range')
+  return { buffer }
+}
+
 async function downloadAsset(asset, filename, report, request = fetch, externalSignal) {
   const idle = new AbortController()
   const idleTimer = setTimeout(() => idle.abort(Error('Update download stopped receiving data')), downloadIdleMilliseconds)
   idleTimer.unref()
   const signal = AbortSignal.any([idle.signal, AbortSignal.timeout(maxDownloadMilliseconds), ...(externalSignal ? [externalSignal] : [])])
+  const refresh = () => idleTimer.refresh()
   try {
-    let url = new URL(asset.url)
-    let response
-    for (let redirects = 0; redirects < 4; redirects++) {
-      if (url.protocol !== 'https:' || !archiveHost(url) || url.username || url.password || url.port) throw Error('Untrusted update download URL')
-      response = await request(url, { signal, redirect: 'manual' })
-      idleTimer.refresh()
-      if (response.status < 300 || response.status >= 400) break
-      const location = response.headers.get('location')
-      await response.body?.cancel()
-      if (!location) throw Error('Missing update download redirect')
-      url = new URL(location, url)
-    }
-    if (!response?.ok || !response.body) throw Error('Update download failed')
     const hash = createHash('sha256')
-    let received = 0, lastReport = 0
-    const verify = new Transform({ transform(chunk, _encoding, done) {
-      idleTimer.refresh()
-      received += chunk.length
-      if (received > asset.size) return done(Error('Update package size mismatch'))
-      hash.update(chunk)
-      if (Date.now() - lastReport >= 150 || received === asset.size) {
-        lastReport = Date.now()
-        report(received, asset.size)
+    let received = 0
+    while (received < asset.size) {
+      const end = Math.min(asset.size, received + downloadPartBytes) - 1
+      let part
+      for (let attempt = 0; ; attempt++) {
+        try { part = await fetchPart(asset, received, end, request, signal, refresh); break }
+        catch (error) {
+          if (attempt === 2 || signal.aborted || !(error instanceof TypeError)) throw error
+        }
       }
-      done(null, chunk)
-    } })
-    await pipeline(Readable.fromWeb(response.body), verify, fs.createWriteStream(filename, { flags: 'wx', mode: 0o600 }), { signal })
+      if (part.full) {
+        let lastReport = 0
+        const verify = new Transform({ transform(chunk, _encoding, done) {
+          refresh()
+          received += chunk.length
+          if (received > asset.size) return done(Error('Update package size mismatch'))
+          hash.update(chunk)
+          if (Date.now() - lastReport >= 150 || received === asset.size) {
+            lastReport = Date.now()
+            report(received, asset.size)
+          }
+          done(null, chunk)
+        } })
+        await pipeline(Readable.fromWeb(part.full), verify, fs.createWriteStream(filename, { flags: 'wx', mode: 0o600 }), { signal })
+        break
+      }
+      await fs.promises.writeFile(filename, part.buffer, { flag: received ? 'a' : 'wx', mode: 0o600, signal })
+      hash.update(part.buffer)
+      received += part.buffer.length
+      report(received, asset.size)
+    }
     if (received !== asset.size || hash.digest('hex') !== asset.sha256) throw Error('Update package digest mismatch')
   } finally { clearTimeout(idleTimer) }
 }

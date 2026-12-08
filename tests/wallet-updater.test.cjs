@@ -46,6 +46,30 @@ test('wallet update download reports progress, verifies size and digest, and ref
   })), /Untrusted update download URL/)
 })
 
+test('a short response retries its byte range and the completed download matches the release digest', async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'altbase-update-range-test-'))
+  t.after(() => fs.rm(directory, { recursive: true, force: true }))
+  const firstRangeBytes = 8 * 1024 ** 2
+  const payload = Buffer.concat([Buffer.alloc(firstRangeBytes, 10), body])
+  const asset = { url, size: payload.length, sha256: createHash('sha256').update(payload).digest('hex') }
+  const requested = []
+  const progress = []
+  const filename = path.join(directory, 'release.bin')
+  await downloadAsset(asset, filename, received => progress.push(received), async (_input, options) => {
+    requested.push(options.headers.Range)
+    const [, start, end] = options.headers.Range.match(/^bytes=(\d+)-(\d+)$/).map(Number)
+    const complete = payload.subarray(start, end + 1)
+    const data = requested.length === 2 ? complete.subarray(0, 3) : complete
+    return new Response(data, { status: 206, headers: { 'Content-Range': `bytes ${start}-${end}/${payload.length}` } })
+  })
+  assert.deepEqual(requested, [`bytes=0-${firstRangeBytes-1}`, `bytes=${firstRangeBytes}-${payload.length-1}`, `bytes=${firstRangeBytes}-${payload.length-1}`])
+  assert.deepEqual(progress, [firstRangeBytes,payload.length])
+  assert.equal((await fs.stat(filename)).size, payload.length)
+  assert.equal(createHash('sha256').update(await fs.readFile(filename)).digest('hex'), asset.sha256)
+  await assert.rejects(() => downloadAsset(asset, path.join(directory, 'wrong-range.bin'), () => {}, async () =>
+    new Response(body, { status: 206, headers: { 'Content-Range': `bytes 1-${body.length}/${payload.length}` } })), /range mismatch/)
+})
+
 test('a development wallet cannot queue an installer or claim an update is ready', async () => {
   const progress = []
   const updater = createWalletUpdater({ isPackaged: false, getVersion: () => '0.1.13' }, state => progress.push(state.phase))
