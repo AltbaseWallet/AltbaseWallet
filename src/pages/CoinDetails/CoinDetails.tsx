@@ -21,6 +21,7 @@ import { hasLoadedHistoryPage } from '../../utils/historyPagination'
 import { isPrivacyCoin } from '../../utils/privacyCoins'
 import { usePrivacyBalanceDisplay } from '../../hooks/usePrivacyBalanceDisplay'
 import { AccountTokensDisclosure } from '../../components/wallet/AccountAssets'
+import { ALTBASE_COIN_ID } from '../../builtin-coins/altbase'
 
 export default function CoinDetails() {
   const t = useT()
@@ -181,6 +182,12 @@ export default function CoinDetails() {
           <div className="min-w-0 text-left md:text-right">
             <p className="break-all text-2xl font-bold text-white sm:text-3xl">{hideBalances ? '\u2022\u2022\u2022\u2022' : display.hideZero ? '—' : formatAmount(coin.balance, coin.ticker)}</p>
             <p className="text-slate-500">{hideBalances ? '\u2022\u2022\u2022\u2022' : display.unverified ? t('balanceNotCurrent') : formatUsd(coin.fiatValue)}</p>
+            {!hideBalances && !display.unverified && coin.id === ALTBASE_COIN_ID
+              && coin.spendableBalance !== undefined && coin.spendableBalance !== coin.balance && (
+                <p className="mt-1 text-sm text-slate-400" data-altbase-spendable>
+                  {t('altbaseAvailableToSend')}{' '}{formatAmount(coin.spendableBalance, coin.ticker)}
+                </p>
+              )}
           </div>
         </div>
         <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_230px]">

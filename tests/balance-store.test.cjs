@@ -1,7 +1,7 @@
 'use strict'
 const {test}=require('node:test'),assert=require('node:assert/strict')
 const {bundle,create}=require('./bundle-helper.cjs')
-async function fixture(stored={},priceSnapshot,{coin,networkBalance,networkHeight=104,networkHeaders=networkHeight,transactions=[]}={}){
+async function fixture(stored={},priceSnapshot,{coin,networkBalance,networkSpendable=networkBalance,networkHeight=104,networkHeaders=networkHeight,transactions=[]}={}){
   const noop=()=>{},data=new Map([['pending-outgoing-reservations:fixture',stored]])
   const coinId=coin?.id??'bitcoin'
   data.set('transactions:fixture',transactions)
@@ -16,7 +16,7 @@ async function fixture(stored={},priceSnapshot,{coin,networkBalance,networkHeigh
     'services/walletService':{walletService:{getWalletStorageScope:()=> 'fixture',getSessionRevision:()=>0,getSessionMnemonic:()=>undefined}},
     'services/walletSnapshotService':{walletSnapshotService:{fetchBalancesChunked:async()=>({
       items:[{coin:coinId,addresses:['funded']}],
-      snapshot:{coins:{[coinId]:{network:{blocks:networkHeight,headers:networkHeaders},balances:{funded:{balance:networkBalance,balance_spendable:networkBalance}},histories:{}}}},
+      snapshot:{coins:{[coinId]:{network:{blocks:networkHeight,headers:networkHeaders},balances:{funded:{balance:networkBalance,balance_spendable:networkSpendable}},histories:{}}}},
     })}},
     'store/transactionStore':{useTransactionStore:{getState:()=>({transactions})}},
     'wallet-engines/registry':{walletEngineRegistry:{}},
@@ -94,4 +94,18 @@ test('a current account balance is visible before its indexed history arrives',a
     assert.equal(store.getState().coins[0].balance,expected)
     assert.equal(store.getState().coins[0].spendableBalance,expected)
   }
+})
+
+test('Altbase keeps locked rewards in the total through a pending debit and balance poll', async () => {
+  const coin = {id:'altbase',address:'funded',walletEngine:'altbase-account',balance:'6',spendableBalance:'5',
+    status:'active',enabled:true,satsPerCoin:1e18}
+  const store = await fixture({}, undefined, {coin,networkBalance:'6000000000000000000',networkSpendable:'5000000000000000000'})
+  store.setState({coins:[coin]})
+  const outgoing = {...transaction('altbase'),to:'recipient',amount:'4.9',fee:'0.1',balanceBefore:'6'}
+  await store.getState().applyTransactionBalanceDelta(outgoing)
+  assert.equal(store.getState().coins[0].balance,'1')
+  assert.equal(store.getState().coins[0].spendableBalance,'0')
+  await store.getState().loadCoins({forceBalances:true,onlyCoinIds:['altbase'],skipHistoryRefresh:true})
+  assert.equal(store.getState().coins[0].balance,'1')
+  assert.equal(store.getState().coins[0].spendableBalance,'0')
 })

@@ -3084,6 +3084,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
           if (
             accountCoin
             && !quaiAccountCoin
+            && c.id !== ALTBASE_COIN_ID
             && reservation.status === 'pending'
             && !snapshotHasPendingOutgoing
             && expectedAfterWithLaterIncoming !== null
@@ -3210,6 +3211,12 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
         : privacyCoin
         ? (hidePrivacyBalance ? '0' : (f?.spendableBalance ?? current.spendableBalance ?? balance))
         : (f?.balanceFromServer ? (reservedUnits > 0n ? balance : (f.spendableBalance ?? balance)) : current.spendableBalance)
+      if (c.id === ALTBASE_COIN_ID && f?.balanceFromServer && !preserveCurrentSpendableBalance) {
+        const nodeSpendable = toBaseUnits(f.spendableBalance ?? '0', decimals)
+        const unreflectedSpend = serverUnits > visibleUnits ? serverUnits - visibleUnits : 0n
+        const available = (nodeSpendable <= serverUnits ? nodeSpendable : serverUnits) - unreflectedSpend
+        spendableBalance = fromBaseUnits(available > 0n ? available : 0n, decimals)
+      }
       if (privacyCoin) {
         const capped = capPrivacyBalanceByPendingOutgoing(c, balance, spendableBalance, storedTransactions)
         balance = capped.balance
@@ -4651,8 +4658,14 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
             ? expectedAfter
             : (currentSpendable <= expectedAfter ? currentSpendable : expectedAfter)
         )
+      // ALTB's outgoing debit changes the total and available amounts by the
+      // same value, while the existing mining lock stays in place.
+      const currentLocked = currentBalance > currentSpendable ? currentBalance - currentSpendable : 0n
+      const spendableAfter = coin.id === ALTBASE_COIN_ID && tx.type === 'outgoing'
+        ? signed - currentLocked
+        : signedSpendable
       const spendableBalance = (coin.spendableBalance !== undefined || isPrivacyCoin(coin))
-        ? fromBaseUnits(signedSpendable < 0n ? 0n : signedSpendable, decimals)
+        ? fromBaseUnits(spendableAfter < 0n ? 0n : spendableAfter, decimals)
         : coin.spendableBalance
       if (tx.type === 'outgoing' && tx.status === 'pending') {
         reservedOutgoing[txKey(tx)] = {

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-08T15:52:53.259169+00:00",
+  "at": "2026-12-08T23:28:52.087411+00:00",
   "version": "0.1.16",
   "protectedSourceIncluded": false,
   "credentialScanPassed": true,
@@ -26,8 +26,8 @@
     },
     {
       "file": "CHANGELOG.md",
-      "size": 8760,
-      "sha256": "cdfaadf744b67b6193a11fc68933db6d281740fff6c7fc09720aa37de658458b"
+      "size": 9188,
+      "sha256": "b658ec1d332bd00595003103ded71b5eaa9365b9cda0864791fcb2fa74f08b9c"
     },
     {
       "file": "GITHUB-REPOSITORIES.json",
@@ -2615,6 +2615,11 @@
       "sha256": "ba2156f5aa7ae1f160a04b9fe588999124003b9742288a518aacb92672860d0c"
     },
     {
+      "file": "native-plugin-host/main.cpp",
+      "size": 2812,
+      "sha256": "ad482d856f7a4d844dbdfe6625617b2e3e3cabecb502167024cfc4a9c71e2e3a"
+    },
+    {
       "file": "native/core/CMakeLists.txt",
       "size": 1755,
       "sha256": "d61a2a2f87b17ecda3f5b357c201aec42e17e891d993d99e658096e0ba671edc"
@@ -2660,9 +2665,9 @@
       "sha256": "3bb00e09a230c1a86b7e93e8080b31e5b0fb06cd2084e65c11864bbfcc92247f"
     },
     {
-      "file": "native-plugin-host/main.cpp",
-      "size": 2812,
-      "sha256": "ad482d856f7a4d844dbdfe6625617b2e3e3cabecb502167024cfc4a9c71e2e3a"
+      "file": "ops/backend/ALTBASE-BALANCES.md",
+      "size": 1174,
+      "sha256": "fdd7d5ba80582b7f4efe02e01743eee5127569cabb372094f737e17ad495ee57"
     },
     {
       "file": "ops/backend/UPDATE-FEED.md",
@@ -3586,8 +3591,8 @@
     },
     {
       "file": "src/pages/CoinDetails/CoinDetails.tsx",
-      "size": 12615,
-      "sha256": "41c67e549f032d490cf3bb715a432b0333c0821d9769bffadb5e0726e788093a"
+      "size": 13082,
+      "sha256": "f124e4a7f6b7891093c2fdaf1c16ecc2367e50a9b5982d90912035d6377bae97"
     },
     {
       "file": "src/pages/ConfirmSeed/ConfirmSeed.tsx",
@@ -3841,8 +3846,8 @@
     },
     {
       "file": "src/store/coinStore.ts",
-      "size": 212983,
-      "sha256": "7ed6d35a4c49f6b74a7f0593f4c03849d69fd97befa6e76bf800cb7aae7fb65e"
+      "size": 213881,
+      "sha256": "2701fa794e2c99047c0d9167974346673a63ec4893f0e9c5e6ae36bb40d67b4d"
     },
     {
       "file": "src/store/settingsStore.ts",
@@ -3971,8 +3976,8 @@
     },
     {
       "file": "src/utils/i18n.ts",
-      "size": 106432,
-      "sha256": "28ead6a27985253ea783378a0eff15fa701aa181052700de6dacc001bd4b44f6"
+      "size": 106813,
+      "sha256": "7766051f7afece85385a848e4681dbda33d019c7dc5535a2f7e9f42a7af1baae"
     },
     {
       "file": "src/utils/nonsenseMaxPlan.ts",
@@ -4261,8 +4266,8 @@
     },
     {
       "file": "tests/balance-store.test.cjs",
-      "size": 7134,
-      "sha256": "2f171bb05b2d680671d8afec44bec3663b2689d52f8734dd2ae217c684956175"
+      "size": 8107,
+      "sha256": "226fbe2798739b0ea8593bf6cd07957e56b281159768a0e446de479c7248b90b"
     },
     {
       "file": "tests/boundaries.test.cjs",
@@ -5245,6 +5250,11 @@
       "sha256": "361389f7c5c5e493c2af0e89333b4dce12cf6f4c8901b30f035475d2c0215473"
     },
     {
+      "file": "vendor/elliptic-6.6.1-altbase.1/lib/elliptic.js",
+      "size": 371,
+      "sha256": "4e8c1663591fb20084135f56edbb5aa7425f2b4e6e11f70c23a94c94f7f6d946"
+    },
+    {
       "file": "vendor/elliptic-6.6.1-altbase.1/lib/elliptic/curve/base.js",
       "size": 9202,
       "sha256": "14aeb577b6509519d50c2c3f6c17faeef3e29d4fe126c8b60435f547fa76a2f5"
@@ -5313,11 +5323,6 @@
       "file": "vendor/elliptic-6.6.1-altbase.1/lib/elliptic/utils.js",
       "size": 2411,
       "sha256": "3eb8452d1321ec02862fe00a6afa69b12e6ef7d6633108919f1d4f3b069be90b"
-    },
-    {
-      "file": "vendor/elliptic-6.6.1-altbase.1/lib/elliptic.js",
-      "size": 371,
-      "sha256": "4e8c1663591fb20084135f56edbb5aa7425f2b4e6e11f70c23a94c94f7f6d946"
     },
     {
       "file": "vendor/elliptic-6.6.1-altbase.1/package.json",

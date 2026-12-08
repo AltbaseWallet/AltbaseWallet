@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Keep locked Altbase Coin rewards in the total balance when sending ALTB. Pending outgoing transfers reduce the available balance while the node confirms them.
+- Show the amount available to send on the Altbase Coin page when part of the total is locked.
+- Document the [node index required to report locked ALTB rewards](ops/backend/ALTBASE-BALANCES.md) and the checks for rebuilding it from canonical blocks.
+
 ## 0.1.16
 
 - Introduce **Altbase Coin (ALTB)** as a core part of the Altbase ecosystem. The wallet keeps ALTB at the top of the portfolio and connects to the Altbase mainnet through Altbase-operated backend infrastructure. Receive, send and transaction history are available from the ALTB coin page.

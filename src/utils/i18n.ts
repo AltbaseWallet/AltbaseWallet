@@ -60,6 +60,7 @@ const en = {
   walletLoadReady: 'Wallet is ready',
   walletDataLoadFailed: 'Failed to load wallet balances. Check the API connection and try again.',
   totalBalance: 'Total balance',
+  altbaseAvailableToSend: 'Available to send',
   portfolioValue: 'Portfolio value',
   showBalance: 'Show balance',
   hideBalance: 'Hide balance',
@@ -414,6 +415,7 @@ const de: Partial<Record<TranslationKey, string>> = {
   yes: 'Ja', no: 'Nein',
 
   appLoading: 'Wallet wird geladen…', totalBalance: 'Gesamtsaldo',
+  altbaseAvailableToSend: 'Zum Senden verfügbar',
   portfolioValue: 'Portfolio-Wert', showBalance: 'Saldo anzeigen',
   hideBalance: 'Saldo verbergen', localVault: 'Lokaler Tresor',
   showBalanceAria: 'Saldo anzeigen', hideBalanceAria: 'Saldo verbergen',
@@ -618,6 +620,7 @@ const fr: Partial<Record<TranslationKey, string>> = {
   optional: 'Optionnel', ok: 'OK', na: 'N/D', notFound: 'Non trouvé', yes: 'Oui', no: 'Non',
 
   appLoading: 'Chargement du portefeuille…', totalBalance: 'Solde total',
+  altbaseAvailableToSend: 'Disponible à l’envoi',
   portfolioValue: 'Valeur du portefeuille', showBalance: 'Afficher le solde',
   hideBalance: 'Masquer le solde', localVault: 'Coffre local',
   showBalanceAria: 'Afficher le solde', hideBalanceAria: 'Masquer le solde',
@@ -817,6 +820,7 @@ const zh: Partial<Record<TranslationKey, string>> = {
   yes: '是', no: '否',
 
   appLoading: '正在加载钱包…', totalBalance: '总余额',
+  altbaseAvailableToSend: '可发送金额',
   portfolioValue: '资产组合价值', showBalance: '显示余额',
   hideBalance: '隐藏余额', localVault: '本地保险库',
   showBalanceAria: '显示余额', hideBalanceAria: '隐藏余额',
@@ -1004,6 +1008,7 @@ const ja: Partial<Record<TranslationKey, string>> = {
   yes: 'はい', no: 'いいえ',
 
   appLoading: 'ウォレットを読み込み中…', totalBalance: '合計残高',
+  altbaseAvailableToSend: '送金可能額',
   portfolioValue: 'ポートフォリオ価値', showBalance: '残高を表示',
   hideBalance: '残高を非表示', localVault: 'ローカル金庫',
   showBalanceAria: '残高を表示', hideBalanceAria: '残高を非表示',
@@ -1215,6 +1220,7 @@ const ru: Partial<Record<TranslationKey, string>> = {
   walletLoadReady: 'Кошелек готов',
   walletDataLoadFailed: 'Не удалось загрузить балансы кошелька. Проверьте подключение к API и попробуйте снова.',
   totalBalance: 'Общий баланс',
+  altbaseAvailableToSend: 'Доступно к отправке',
   portfolioValue: 'Стоимость портфеля', showBalance: 'Показать баланс',
   hideBalance: 'Скрыть баланс', localVault: 'Локальное хранилище',
   showBalanceAria: 'Показать баланс', hideBalanceAria: 'Скрыть баланс',
@@ -1431,6 +1437,7 @@ const uk: Partial<Record<TranslationKey, string>> = {
   yes: 'Так', no: 'Ні',
 
   appLoading: 'Завантажуємо гаманець…', totalBalance: 'Загальний баланс',
+  altbaseAvailableToSend: 'Доступно для надсилання',
   portfolioValue: 'Вартість портфеля', showBalance: 'Показати баланс',
   hideBalance: 'Приховати баланс', localVault: 'Локальне сховище',
   showBalanceAria: 'Показати баланс', hideBalanceAria: 'Приховати баланс',
