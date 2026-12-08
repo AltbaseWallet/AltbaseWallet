@@ -21,6 +21,7 @@ export const marketPriceService = {
   },
 
   apply(coin: Coin, now = Date.now()): Coin {
+    if (coin.status === 'awaiting-network') return coin
     const priceUsd = latest ? latest.prices[coin.id] : coin.priceUsd
     const timestamp = latest ? latest.priceUpdatedAt?.[coin.id] ?? latest.updatedAt : coin.priceUpdatedAt
     const valid = typeof priceUsd === 'number' && Number.isFinite(priceUsd) && priceUsd > 0 && fresh(timestamp, now)

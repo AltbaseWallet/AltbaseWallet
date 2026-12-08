@@ -3,16 +3,18 @@ import {
   QuaiTransaction,
   Zone,
   formatQuai,
+  getAddress,
   parseQuai,
 } from 'quais'
 import { atomicAmountToBigInt, coinApiService } from './coinApiService'
+import { ALTBASE_COIN_ID } from '../builtin-coins/altbase'
+import altbaseNetwork from '../../ops/backend/altbaseNetwork.json'
 import { quaiDebugLog } from '../utils/quaiDebugLog'
-import { isValidQuaiAddress } from '../utils/quaiAddress'
+import { isValidAltbaseAddress, isValidQuaiAddress } from '../utils/quaiAddress'
 import { assertApprovedSpend } from '../utils/sendFeePolicy'
 import { submitIdentifiedTransaction } from '../utils/broadcastOutcome'
 
 const QUAI_COIN_ID = 'quai'
-const WEI_PER_UI_BASE = 10_000_000_000n
 const QUAI_NATIVE_TRANSFER_GAS = 21_000n
 // Quai transfers can require more than the bare 21000 intrinsic depending on
 // the route, so estimated sends keep a 60000 floor and fall back to the server's
@@ -42,8 +44,9 @@ const floorQuaiText = (wei: bigint, decimals = 8) => {
 const ceilDiv = (value: bigint, divisor: bigint) =>
   value === 0n ? 0n : (value + divisor - 1n) / divisor
 
-const feeBaseUnitsFromWei = (wei: bigint) =>
-  ceilDiv(wei, WEI_PER_UI_BASE)
+const precisionFor = (coinId: string) => coinId === ALTBASE_COIN_ID ? altbaseNetwork.decimals : 8
+const weiPerBaseUnit = (decimals: number) => 10n ** BigInt(18 - decimals)
+const validAddressFor = (coinId: string) => coinId === ALTBASE_COIN_ID ? isValidAltbaseAddress : isValidQuaiAddress
 
 const ensureQuaiWallet = (mnemonic: string) => {
   const wallet = QuaiHDWallet.fromPhrase(mnemonic)
@@ -64,6 +67,7 @@ type QuaiGasContext = {
   fee?: string | number
   gasPrice?: string | number | bigint
   gasLimit?: string | number | bigint
+  estimatedGasUsed?: string
   source?: string
 }
 
@@ -87,6 +91,8 @@ const effectiveGasPlan = (
 ) => {
   const estimateGasLimit = gasLimitFromEstimate(context)
   const signGasLimit = estimateGasLimit > QUAI_MIN_TRANSFER_GAS_LIMIT ? estimateGasLimit : QUAI_MIN_TRANSFER_GAS_LIMIT
+  const estimatedGasUsed = parsePositiveBigInt(context.estimatedGasUsed, QUAI_NATIVE_TRANSFER_GAS)
+  const expectedGasUsed = estimatedGasUsed <= signGasLimit ? estimatedGasUsed : signGasLimit
   const contextGasPrice = parsePositiveBigInt(context.gasPrice, 0n)
   const freshGasPrice = parsePositiveBigInt(freshFee?.gasPrice, 0n)
   const baseGasPrice = freshGasPrice > contextGasPrice ? freshGasPrice : contextGasPrice
@@ -103,7 +109,7 @@ const effectiveGasPlan = (
     signGasLimit,
     gasPrice,
     reserveFeeWei: gasPrice * signGasLimit,
-    feeWei: gasPrice * QUAI_NATIVE_TRANSFER_GAS,
+    feeWei: gasPrice * expectedGasUsed,
   }
 }
 
@@ -133,8 +139,9 @@ export const quaiWalletService = {
     toAddress?: string
     amountCoin?: string
   } = {}) {
-    const from = options.fromAddress && isValidQuaiAddress(options.fromAddress) ? options.fromAddress : undefined
-    const to = options.toAddress && isValidQuaiAddress(options.toAddress) ? options.toAddress : undefined
+    const validate = validAddressFor(coinId)
+    const from = options.fromAddress && validate(options.fromAddress) ? getAddress(options.fromAddress.trim()) : undefined
+    const to = options.toAddress && validate(options.toAddress) ? getAddress(options.toAddress.trim()) : undefined
     const amountWei = (() => {
       if (!options.amountCoin || !/^\d+(\.\d+)?$/.test(options.amountCoin.trim())) return undefined
       try {
@@ -154,22 +161,26 @@ export const quaiWalletService = {
       : await coinApiService.getAccountFeeEstimate(coinId, 12_000, options)
     const plan = effectiveGasPlan(fee, null)
     const feeWei = plan.reserveFeeWei > 0n ? plan.reserveFeeWei : feeWeiFromEstimate(fee)
+    const decimals = precisionFor(coinId)
     return {
-      satoshis: Math.max(1, Number(feeBaseUnitsFromWei(feeWei))),
-      coin: ceilQuaiText(feeWei, 8),
+      satoshis: Math.max(1, Number(ceilDiv(feeWei, weiPerBaseUnit(decimals)))),
+      coin: ceilQuaiText(feeWei, decimals),
     }
   },
 
   async estimateMaxSend(coinId: string, address: string, feeCoin?: string, toAddress?: string) {
-    const recipient = toAddress && isValidQuaiAddress(toAddress) ? toAddress : undefined
+    const from = getAddress(address.trim())
+    const recipient = toAddress && validAddressFor(coinId)(toAddress) ? getAddress(toAddress.trim()) : undefined
     const [balance, context, freshFee] = await Promise.all([
-      coinApiService.getBalance(coinId, address, { priority: true }),
-      coinApiService.getAccountTxContext(coinId, address, recipient),
+      coinApiService.getBalance(coinId, from, { priority: true }),
+      coinApiService.getAccountTxContext(coinId, from, recipient),
       coinApiService.getAccountFeeEstimate(coinId, 8_000, { force: true }).catch(() => null),
     ])
     const rawSpendableBase = atomicAmountToBigInt(balance.balance_spendable ?? balance.balance)
     const spendableBase = rawSpendableBase > 0n ? rawSpendableBase : 0n
-    const spendableWei = spendableBase * WEI_PER_UI_BASE
+    const decimals = precisionFor(coinId)
+    const factor = weiPerBaseUnit(decimals)
+    const spendableWei = spendableBase * factor
     const { signGasLimit, gasPrice, reserveFeeWei, feeWei } = effectiveGasPlan(context, freshFee, feeCoin)
     const maxWei = spendableWei > reserveFeeWei ? spendableWei - reserveFeeWei : 0n
     quaiDebugLog('send.quai.maxPlan', {
@@ -198,9 +209,9 @@ export const quaiWalletService = {
         : null,
     })
     return {
-      amountCoin: floorQuaiText(maxWei, 8),
-      feeCoin: ceilQuaiText(reserveFeeWei, 8),
-      feeSatoshis: Number(feeBaseUnitsFromWei(reserveFeeWei)),
+      amountCoin: floorQuaiText(maxWei, decimals),
+      feeCoin: ceilQuaiText(reserveFeeWei, decimals),
+      feeSatoshis: Number(ceilDiv(reserveFeeWei, factor)),
     }
   },
 
@@ -215,10 +226,11 @@ export const quaiWalletService = {
     sendMax?: boolean
     onPrepared?: (prepared: PreparedQuaiTransaction) => void | Promise<void>
   }) {
-    if (!isValidQuaiAddress(params.toAddress)) throw new Error('Invalid Quai address')
+    if (!validAddressFor(params.coinId)(params.toAddress)) throw new Error('Invalid address for this account network')
 
     const { wallet, address } = ensureQuaiWallet(params.mnemonic)
-    const fromAddress = params.fromAddress || address
+    const fromAddress = getAddress((params.fromAddress || address).trim())
+    const toAddress = getAddress(params.toAddress.trim())
     if (fromAddress.toLowerCase() !== address.toLowerCase()) {
       throw new Error('Quai address does not match this wallet')
     }
@@ -228,7 +240,7 @@ export const quaiWalletService = {
       coinApiService.getAccountTxContext(
         params.coinId,
         fromAddress,
-        params.toAddress,
+        toAddress,
         { valueWeiHex: requestedValueWei === undefined ? undefined : `0x${requestedValueWei.toString(16)}` },
       ),
       coinApiService.getBalance(params.coinId, fromAddress, { priority: true }),
@@ -238,6 +250,10 @@ export const quaiWalletService = {
       // the higher of the two.
       coinApiService.getAccountFeeEstimate(params.coinId, 8_000, { force: true }).catch(() => null),
     ])
+    const isAltbase = params.coinId === ALTBASE_COIN_ID
+    if (isAltbase && (context.chainId !== altbaseNetwork.chainId || context.genesisHash !== altbaseNetwork.genesisHash)) {
+      throw new Error('Altbase transaction context is for a different chain')
+    }
     // Preserve the approved MAX amount when the network price falls between
     // estimation and signing. The confirmed reserve bounds the signing price;
     // a price increase still has to pass assertApprovedSpend below.
@@ -245,11 +261,12 @@ export const quaiWalletService = {
     const { signGasLimit, gasPrice, reserveFeeWei, feeWei } = effectiveGasPlan(context, freshFee, approvedGasFee)
     const rawSpendableBase = atomicAmountToBigInt(balance.balance_spendable ?? balance.balance)
     const spendableBase = rawSpendableBase > 0n ? rawSpendableBase : 0n
-    const spendableWei = spendableBase * WEI_PER_UI_BASE
+    const decimals = precisionFor(params.coinId)
+    const spendableWei = spendableBase * weiPerBaseUnit(decimals)
     const valueWei = params.sendMax
       ? (() => {
           if (spendableWei <= reserveFeeWei) throw new Error('Insufficient balance for the amount and network fee')
-          return parseQuai(floorQuaiText(spendableWei - reserveFeeWei, 8))
+          return parseQuai(floorQuaiText(spendableWei - reserveFeeWei, decimals))
         })()
       : requestedValueWei ?? parseQuai(params.amountCoin)
     if (valueWei + reserveFeeWei > spendableWei) {
@@ -259,7 +276,7 @@ export const quaiWalletService = {
       actualAmount: formatQuai(valueWei), approvedAmount: params.amountCoin, sendMax: params.sendMax })
     quaiDebugLog('send.quai.gasPlan', {
       from: fromAddress,
-      to: params.toAddress,
+      to: toAddress,
       sendMax: params.sendMax === true,
       requestedAmount: params.amountCoin,
       amount: formatQuai(valueWei),
@@ -289,7 +306,7 @@ export const quaiWalletService = {
     const signedTx = await wallet.signTransaction({
       type: 0,
       from: fromAddress,
-      to: params.toAddress,
+      to: toAddress,
       value: valueWei,
       chainId: BigInt(context.chainId ?? 9),
       nonce: context.nonce,
@@ -299,8 +316,8 @@ export const quaiWalletService = {
     })
     const txid = QuaiTransaction.from(signedTx).hash
     if (!txid) throw new Error('Quai wallet engine did not return a transaction hash')
-    const amountCoin = floorQuaiText(valueWei, 8)
-    const feeCoin = ceilQuaiText(feeWei, 8)
+    const amountCoin = floorQuaiText(valueWei, decimals)
+    const feeCoin = ceilQuaiText(feeWei, decimals)
     await params.onPrepared?.({ txid, amountCoin, feeCoin })
     await submitIdentifiedTransaction(txid, () => coinApiService.broadcast(params.coinId, signedTx, txid))
     return {

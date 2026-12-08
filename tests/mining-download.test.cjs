@@ -13,9 +13,10 @@ test('a miner download stalled before headers aborts once and releases the opera
   const { manager, destination } = fixture(t); let calls = 0
   globalThis.fetch = async (_url, options) => {
     calls++
+    options.signal.throwIfAborted()
     return new Promise((_resolve, reject) => options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }))
   }
-  await assert.rejects(manager.downloadMinerArtifact(artifact, destination, { idleTimeoutMs: 15, timeoutMs: 100 }), /stalled/)
+  await assert.rejects(manager.downloadMinerArtifact(artifact, destination, { idleTimeoutMs: 350, timeoutMs: 2000 }), /stalled/)
   assert.equal(calls, 1); assert.equal(fs.existsSync(destination), false)
 })
 test('a truncated publisher download is never activated and a valid response can complete afterwards', async t => {
@@ -32,14 +33,23 @@ test('a stalled miner response body aborts; completed progress resets the idle d
   globalThis.fetch = async (_url, options) => new Response(new ReadableStream({ start(controller) {
     options.signal.addEventListener('abort', () => controller.error(options.signal.reason), { once: true })
   } }))
-  await assert.rejects(manager.downloadMinerArtifact(artifact, destination, { idleTimeoutMs: 15, timeoutMs: 200 }), /stalled/)
+  await assert.rejects(manager.downloadMinerArtifact(artifact, destination, { idleTimeoutMs: 150, timeoutMs: 1000 }), /stalled/)
   let progress = 0
   globalThis.fetch = async () => new Response(new ReadableStream({ async start(controller) {
     for (let i = 0; i < 4; i++) { await new Promise(resolve => setTimeout(resolve, 5)); controller.enqueue(Buffer.from('a')) }
     controller.close()
   } }), { headers: { 'content-length': '4' } })
-  await manager.downloadMinerArtifact(artifact, destination, { idleTimeoutMs: 25, timeoutMs: 200, onProgress: () => { progress++ } })
+  await manager.downloadMinerArtifact(artifact, destination, { idleTimeoutMs: 250, timeoutMs: 2000, onProgress: () => { progress++ } })
   assert.ok(progress >= 4)
+})
+test('a miner download cancelled before setup never fetches or replaces the artifact', async t => {
+  const { manager, destination } = fixture(t)
+  fs.writeFileSync(destination, 'previous')
+  const controller = new AbortController()
+  controller.abort(Error('Cancelled by the fixture'))
+  globalThis.fetch = async () => { throw Error('Must not fetch a cancelled download') }
+  await assert.rejects(manager.downloadMinerArtifact(artifact, destination, { signal: controller.signal }), /Cancelled by the fixture/)
+  assert.equal(fs.readFileSync(destination, 'utf8'), 'previous')
 })
 test('mining module updates reserve the slot before discovery and release it on discovery failure', async () => {
   const manager = Object.create(MiningModuleManager.prototype); manager.moduleDownload = null

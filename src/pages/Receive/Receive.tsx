@@ -6,6 +6,7 @@ import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
 import { QRCodeBox } from '../../components/ui/QRCodeBox'
 import { CoinIcon } from '../../components/wallet/CoinIcon'
+import { AwaitingNetworkCard } from '../../components/wallet/AwaitingNetworkCard'
 import { CoinStatusBadge } from '../../components/wallet/CoinStatusBadge'
 import { useCoinStatusLabel } from '../../components/wallet/useCoinStatusLabel'
 import { SeedPhraseWarning } from '../../components/wallet/SeedPhraseWarning'
@@ -57,15 +58,16 @@ export default function Receive() {
   const selectedId = useMemo(() => {
     const preferredId = manualSelectedId ?? paramCoinId ?? selectedCoinId
     if (preferredId && enabledCoins.some((item) => item.id === preferredId)) return preferredId
-    return pickDefaultCoinId(enabledCoins)
+    return pickDefaultCoinId(enabledCoins.filter((item) => item.status !== 'awaiting-network')) || pickDefaultCoinId(enabledCoins)
   }, [enabledCoins, manualSelectedId, paramCoinId, selectedCoinId])
   const coin = useMemo(
     () => enabledCoins.find((item) => item.id === selectedId) ?? enabledCoins[0],
     [enabledCoins, selectedId],
   )
   const coinId = coin?.id
+  const awaitingNetwork = coin?.status === 'awaiting-network'
   const coinDisplay = usePrivacyBalanceDisplay(coin)
-  const effectiveAddress = coin ? walletService.getWalletAddresses()[coin.id] || coin.address || (
+  const effectiveAddress = coin && !awaitingNetwork ? walletService.getWalletAddresses()[coin.id] || coin.address || (
     preparedAddress?.coinId === coin.id && preparedAddress.revision === walletService.getSessionRevision() ? preparedAddress.address : ''
   ) : ''
   const privacyCoin = isPrivacyCoin(coin)
@@ -82,14 +84,14 @@ export default function Receive() {
   }, [loadCoins])
 
   useEffect(() => {
-    if (!coinId || effectiveAddress || !canDeriveAddresses) return
+    if (!coinId || awaitingNetwork || effectiveAddress || !canDeriveAddresses) return
     let cancelled = false
     const revision = walletService.getSessionRevision()
     void walletService.ensurePublicAddress(coinId).then(address => {
       if (!cancelled && address && revision === walletService.getSessionRevision()) setPreparedAddress({ coinId, address, revision })
     }).catch(() => {})
     return () => { cancelled = true }
-  }, [coinId, effectiveAddress, canDeriveAddresses])
+  }, [coinId, awaitingNetwork, effectiveAddress, canDeriveAddresses])
 
   useEffect(() => {
     let cancelled = false
@@ -228,7 +230,9 @@ export default function Receive() {
         </div>
       </Card>
 
-      <Card className={`${mobilePane === 'details' ? 'block' : 'hidden'} space-y-5 lg:block`}>
+      {awaitingNetwork ? (
+        <AwaitingNetworkCard coin={coin} className={`${mobilePane === 'details' ? 'block' : 'hidden'} lg:block`} />
+      ) : <Card className={`${mobilePane === 'details' ? 'block' : 'hidden'} space-y-5 lg:block`}>
         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <CoinIcon coinId={coin.id} ticker={coin.ticker} className="h-12 w-12" />
@@ -301,7 +305,7 @@ export default function Receive() {
             {t('addressNotReceived')}
           </Button>
         )}
-      </Card>
+      </Card>}
       </div>
       <Toast message={toast} />
     </div>

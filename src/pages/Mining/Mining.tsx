@@ -21,6 +21,7 @@ export default function Mining() {
   const [searchParams] = useSearchParams()
   const coins = useCoinStore((state) => state.coins)
   const theme = useSettingsStore((state) => state.settings.theme)
+  const language = useSettingsStore((state) => state.settings.language)
   const requested = searchParams.get('coin')?.toLowerCase() || null
   const requestedCoinId = requested && isListedCoin(requested) ? requested : null
   const moduleUrl = useMemo(() => {
@@ -39,8 +40,9 @@ export default function Mining() {
     selectedCoinId: requestedCoinId,
     entryMode: requestedCoinId ? 'coin' : 'general',
     theme,
+    language,
     coins: coins.map(({ id, name, ticker, status }) => ({ id, name, ticker, status })),
-  }), [coins, requestedCoinId, theme])
+  }), [coins, requestedCoinId, theme, language])
   const contextRef = useRef(moduleContext)
 
   useEffect(() => {
@@ -72,7 +74,7 @@ export default function Mining() {
           const algorithm = String(params?.algorithm || '').toLowerCase()
           const coin = walletCoinsRef.current.find((entry) => entry.id === coinId)
           if (!isListedCoin(coinId)) {
-            respond(requestId, { ok: false, error: 'This coin has been delisted. Use an older version of the wallet.' })
+            respond(requestId, { ok: false, error: 'This coin has been delisted.' })
           } else if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(coinId) || !/^[a-z0-9][a-z0-9._/-]{0,63}$/.test(algorithm)) {
             respond(requestId, { ok: false, error: 'Invalid mining identity request' })
           } else {
@@ -144,7 +146,7 @@ export default function Mining() {
       ref={frameRef}
       src={moduleUrl}
       title="Altbase Mining"
-      className="block h-full min-h-0 w-full border-0 bg-[#0b0f17]"
+      className="block h-full w-full border-0 bg-[#0b0f17]"
       sandbox="allow-scripts allow-modals"
       onLoad={() => frameRef.current?.contentWindow?.postMessage({ source: 'altbase-wallet', type: 'host-ready' }, '*')}
     />

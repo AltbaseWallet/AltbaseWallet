@@ -4,7 +4,8 @@ import datetime,hashlib,importlib.util,json,os,plistlib,re,stat,struct,zipfile
 ROOT=Path(__file__).resolve().parent.parent
 
 def package_application():
-    app=ROOT/'artifacts/mac-universal/Altbase Wallet.app';version=json.loads((ROOT/'package.json').read_text())['version'];archive=ROOT/'artifacts'/f'Altbase-Wallet-macOS-universal-v{version}.zip'
+    package_dir = Path(os.environ.get('ALTBASE_PACKAGE_OUTPUT', ROOT/'artifacts')).resolve()
+    app=package_dir/'mac-universal/Altbase Wallet.app';version=json.loads((ROOT/'package.json').read_text())['version'];archive=package_dir/f'Altbase-Wallet-macOS-universal-v{version}.zip'
     spec=importlib.util.spec_from_file_location('macsig',ROOT/'scripts/verify-macos-signature.py');signature=importlib.util.module_from_spec(spec);spec.loader.exec_module(signature)
     info=plistlib.loads((app/'Contents/Info.plist').read_bytes());assert info['CFBundleShortVersionString']==version and info['CFBundleIdentifier']=='com.altbase.wallet'
     runtime=json.loads((app/'Contents/Resources/coin-plugins/_core/runtime-package.json').read_text());assert runtime['target']=='darwin-universal' and set(runtime['targets'])=={'darwin-x64','darwin-arm64'}
@@ -47,6 +48,7 @@ def package_application():
     finally:temporary.unlink(missing_ok=True)
     with archive.open('rb') as source:digest=hashlib.file_digest(source,'sha256').hexdigest()
     result={'at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'passed':True,'version':version,'universal':True,'minimumSystemVersion':plistlib.loads((app/'Contents/Info.plist').read_bytes()).get('LSMinimumSystemVersion'),'machOFiles':len(machos),'filesCompared':sum(r['kind']=='file' for r in records),'archive':archive.name,'size':archive.stat().st_size,'sha256':digest,'nativeMacosExecution':False,'appleNotarization':False,'protectedSourceIncluded':False,'entries':records,'machos':machos}
-    proof=ROOT/'local-checks/release-corrections-2026-11-13/macos-package-verification.json';proof.write_text(json.dumps(result,indent=2)+'\n')
+    proof_dir = package_dir if 'ALTBASE_PACKAGE_OUTPUT' in os.environ else ROOT/'local-checks/release-corrections-2026-11-13'
+    proof=proof_dir/'macos-package-verification.json';proof.write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps({k:v for k,v in result.items() if k not in ['entries','machos']}))
 if __name__=='__main__':package_application()

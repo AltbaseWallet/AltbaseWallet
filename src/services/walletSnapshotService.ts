@@ -14,6 +14,8 @@ const emptySnapshot = (): WalletSnapshotResponse => ({
   coins: {},
 })
 
+const canRefreshCoin = (coin: Coin) => coin.enabled && coin.status !== 'awaiting-network'
+
 const chunkCoins = (coins: Coin[], size = BALANCE_CHUNK_SIZE) => {
   const chunks: Coin[][] = []
   for (let index = 0; index < coins.length; index += size) {
@@ -42,7 +44,7 @@ const networkOnlySnapshot = (
 ) =>
   coinApiService.getWalletSnapshot({
     coins: coins
-      .filter((coin) => coin.enabled)
+      .filter(canRefreshCoin)
       .map((coin) => ({ coin: coin.id, addresses: [] })),
     includeNetwork: true,
     includeBalances: false,
@@ -93,7 +95,7 @@ export const walletSnapshotService = {
     const walletAddresses = walletService.getWalletAddresses()
 
     const items = await Promise.all(
-      coins.map(async (coin) => {
+      coins.filter((coin) => coin.status !== 'awaiting-network').map(async (coin) => {
         const baseAddress = walletAddresses[coin.id] ?? coin.address
         if (!baseAddress) return { coin: coin.id, addresses: [] }
         try {
@@ -120,7 +122,8 @@ export const walletSnapshotService = {
     historyLimit = 25,
     historyOffset = 0,
   ): Promise<{ items: WalletSnapshotItem[]; snapshot: WalletSnapshotResponse }> {
-    const enabled = coins.filter((coin) => coin.enabled)
+    const enabled = coins.filter(canRefreshCoin)
+    if (enabled.length === 0) return { items: [], snapshot: emptySnapshot() }
     const items = await this.buildItems(enabled)
     const snapshot = await coinApiService.getWalletSnapshot({
       coins: items,
@@ -138,7 +141,7 @@ export const walletSnapshotService = {
     coins: Coin[],
     options: { forceBalances?: boolean; timeoutMs?: number } = {},
   ): Promise<{ items: WalletSnapshotItem[]; snapshot: WalletSnapshotResponse }> {
-    const enabled = coins.filter((coin) => coin.enabled)
+    const enabled = coins.filter(canRefreshCoin)
     if (enabled.length === 0) return { items: [], snapshot: emptySnapshot() }
     const items = await this.buildItems(enabled)
     const snapshot = await coinApiService.getWalletSnapshot({
@@ -160,7 +163,8 @@ export const walletSnapshotService = {
     historyOffset = 0,
     options: { utxoOverlay?: boolean } = {},
   ): Promise<{ items: WalletSnapshotItem[]; snapshot: WalletSnapshotResponse }> {
-    const enabled = coins.filter((coin) => coin.enabled)
+    const enabled = coins.filter(canRefreshCoin)
+    if (enabled.length === 0) return { items: [], snapshot: emptySnapshot() }
     const items = await this.buildItems(enabled)
     const snapshot = await coinApiService.getWalletSnapshot({
       coins: items,
@@ -181,7 +185,7 @@ export const walletSnapshotService = {
     historyOffset = 0,
     options: { utxoOverlay?: boolean; chunkSize?: number; timeoutMs?: number } = {},
   ): Promise<{ items: WalletSnapshotItem[]; snapshot: WalletSnapshotResponse }> {
-    const enabled = coins.filter((coin) => coin.enabled)
+    const enabled = coins.filter(canRefreshCoin)
     if (enabled.length === 0) return { items: [], snapshot: emptySnapshot() }
     const timeoutMs = options.timeoutMs ?? BALANCE_CHUNK_TIMEOUT_MS
     const results = await Promise.all(
@@ -211,7 +215,7 @@ export const walletSnapshotService = {
     coins: Coin[],
     options: { forceBalances?: boolean; chunkSize?: number; timeoutMs?: number } = {},
   ): Promise<{ items: WalletSnapshotItem[]; snapshot: WalletSnapshotResponse }> {
-    const enabled = coins.filter((coin) => coin.enabled)
+    const enabled = coins.filter(canRefreshCoin)
     if (enabled.length === 0) return { items: [], snapshot: emptySnapshot() }
     if (enabled.length <= (options.chunkSize ?? BALANCE_CHUNK_SIZE)) return this.fetchBalances(enabled, options)
 
@@ -241,7 +245,7 @@ export const walletSnapshotService = {
   },
 
   async fetchNetwork(coins: Coin[]): Promise<WalletSnapshotResponse> {
-    const enabled = coins.filter((coin) => coin.enabled)
+    const enabled = coins.filter(canRefreshCoin)
     if (enabled.length === 0) return emptySnapshot()
     return coinApiService.getWalletSnapshot({
       coins: enabled.map((coin) => ({ coin: coin.id, addresses: [] })),
@@ -253,7 +257,8 @@ export const walletSnapshotService = {
   },
 
   async fetchSendReady(coins: Coin[]): Promise<{ items: WalletSnapshotItem[]; snapshot: WalletSnapshotResponse }> {
-    const enabled = coins.filter((coin) => coin.enabled)
+    const enabled = coins.filter(canRefreshCoin)
+    if (enabled.length === 0) return { items: [], snapshot: emptySnapshot() }
     const items = await this.buildItems(enabled)
     const snapshot = await coinApiService.getWalletSnapshot({
       coins: items,
@@ -271,7 +276,7 @@ export const walletSnapshotService = {
     coins: Coin[],
     options: { forceBalances?: boolean; timeoutMs?: number } = {},
   ): Promise<{ items: WalletSnapshotItem[]; snapshot: WalletSnapshotResponse }> {
-    const enabled = coins.filter((coin) => coin.enabled)
+    const enabled = coins.filter(canRefreshCoin)
     if (enabled.length === 0) return { items: [], snapshot: emptySnapshot() }
     const items = await this.buildItems(enabled)
     const snapshot = await coinApiService.getWalletSnapshot({
@@ -291,7 +296,7 @@ export const walletSnapshotService = {
     coins: Coin[],
     options: { forceBalances?: boolean; chunkSize?: number; timeoutMs?: number } = {},
   ): Promise<{ items: WalletSnapshotItem[]; snapshot: WalletSnapshotResponse }> {
-    const enabled = coins.filter((coin) => coin.enabled)
+    const enabled = coins.filter(canRefreshCoin)
     if (enabled.length === 0) return { items: [], snapshot: emptySnapshot() }
     if (enabled.length <= (options.chunkSize ?? BALANCE_CHUNK_SIZE)) return this.fetchSendReadyBalances(enabled, options)
 

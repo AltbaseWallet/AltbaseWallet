@@ -1,9 +1,10 @@
 'use strict'
 // Linux-only universal assembly. Builds must already have passed both native preflights.
 const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process')
-const root=path.resolve(__dirname,'..'),base=path.join(root,'local-checks/macos-package'),product=require('../package.json').productName
+const root=path.resolve(__dirname,'..'),base=path.resolve(process.env.ALTBASE_MACOS_BUILD_OUTPUT||path.join(root,'local-checks/macos-package')),product=require('../package.json').productName
 const x64=path.join(base,'darwin-x64/mac',product+'.app'),arm=path.join(base,'darwin-arm64/mac-arm64',product+'.app')
-const output=path.join(root,'artifacts/mac-universal',product+'.app'),toolchain=require('./macos-toolchain.cjs').macosToolchain('darwin-arm64')
+const artifacts=path.resolve(process.env.ALTBASE_PACKAGE_OUTPUT||path.join(root,'artifacts'))
+const output=path.join(artifacts,'mac-universal',product+'.app'),toolchain=require('./macos-toolchain.cjs').macosToolchain('darwin-arm64')
 const targets=['darwin-x64','darwin-arm64'],apps=[x64,arm],read=file=>JSON.parse(fs.readFileSync(file,'utf8'))
 function write(file,value){fs.writeFileSync(file,JSON.stringify(value,null,2)+'\n')}
 for(const app of apps)if(!fs.existsSync(app))throw Error('Build both macOS applications before universal assembly: '+app)

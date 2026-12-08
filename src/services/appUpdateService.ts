@@ -11,6 +11,13 @@ export type AppUpdateInfo = {
   required?: boolean
 }
 
+export type AppUpdateStatus = {
+  phase: 'idle' | 'downloading' | 'ready' | 'manual' | 'failed'
+  version?: string
+  received?: number
+  total?: number
+}
+
 // The release feed advertises stable three-component application versions.
 const parseVersion = (value: unknown): number[] | null => {
   if (typeof value !== 'string' || value.length > 48 || !/^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value)) return null
@@ -59,7 +66,7 @@ const officialLink = (value: unknown) => {
   return DOWNLOAD_URL
 }
 
-export const checkAppUpdate = async (): Promise<AppUpdateInfo | null> => {
+export const checkAppUpdate = async ({ ignoreDismissed = false } = {}): Promise<AppUpdateInfo | null> => {
   const currentVersion = __APP_VERSION__
   if (!parseVersion(currentVersion)) return null
   const controller = new AbortController()
@@ -79,7 +86,7 @@ export const checkAppUpdate = async (): Promise<AppUpdateInfo | null> => {
     // An inconsistent server flag cannot offer the same version or a downgrade.
     if (compareVersions(latestVersion, currentVersion) <= 0) return null
     const required = info.required === true
-    if (!required && dismissedToday(latestVersion)) return null
+    if (!ignoreDismissed && !required && dismissedToday(latestVersion)) return null
     return {
       latestVersion, currentVersion, required,
       downloadUrl: officialLink(info.downloadUrl),

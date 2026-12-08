@@ -6,14 +6,15 @@ import { accountRequest, isAccountModule, type AccountInventory } from '../../se
 import { walletService } from '../../services/walletService'
 import { useCoinStore } from '../../store/coinStore'
 import { useSettingsStore } from '../../store/settingsStore'
-import { useAccountLabels } from './accountLabels'
+import { useAccountLabels, useTokenAddressLabel } from './accountLabels'
 import { TokenIcon } from './TokenIcon'
 
 export function AccountAssets({ coinId }: { coinId: string }) {
   const text = useAccountLabels(), coin = useCoinStore(s => s.coins.find(c => c.id === coinId))
+  const tokenAddressLabel = useTokenAddressLabel(coinId)
   const hideBalances = useSettingsStore(s => s.settings.hideBalances)
   const [inventory, setInventory] = useState<AccountInventory | null>(null), [error, setError] = useState('')
-  const [contract, setContract] = useState(''), [showHidden, setShowHidden] = useState(false), [busy, setBusy] = useState(false)
+  const [tokenAddress, setTokenAddress] = useState(''), [showHidden, setShowHidden] = useState(false), [busy, setBusy] = useState(false)
   const [clock, setClock] = useState(() => Date.now())
   const owner = walletService.getWalletAddresses()[coinId] || coin?.address || ''
   useEffect(() => {
@@ -37,7 +38,7 @@ export function AccountAssets({ coinId }: { coinId: string }) {
     setBusy(true); setError('')
     try {
       const result = await accountRequest<AccountInventory>(coinId, method, { owner, ...params })
-      if (revision === walletService.getSessionRevision()) { setInventory(result); if (method === 'importAsset') setContract('') }
+      if (revision === walletService.getSessionRevision()) { setInventory(result); if (method === 'importAsset') setTokenAddress('') }
     } catch (e) { if (revision === walletService.getSessionRevision()) setError(e instanceof Error ? e.message : text.stale) }
     finally { setBusy(false) }
   }
@@ -61,9 +62,10 @@ export function AccountAssets({ coinId }: { coinId: string }) {
         <div className="flex gap-3">{token.visible && <Link to={`/app/send?coin=${coinId}&asset=${encodeURIComponent(token.id)}`}>{text.send}</Link>}
           <button disabled={busy} onClick={() => { void action('setAssetVisibility', { asset: token.id, visibility: token.visible ? 'hide' : 'show' }) }}>{token.visible ? text.hide : text.show}</button></div></div>
     </div>)}{!tokens.length && inventory && !inventory.updating && !networkUnavailable && !error && <p className="mt-3 text-sm text-slate-400">{text.empty}</p>}</div>
-    <form className="mt-4 flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); void action('importAsset', { asset: contract.trim() }) }}>
-      <input className="min-w-0 flex-1 rounded-xl bg-white/5 px-3 py-2 text-sm" value={contract} onChange={e => setContract(e.target.value)} placeholder={text.contract} aria-label={text.contract} />
-      <Button type="submit" size="sm" disabled={busy || !owner || !contract.trim()}>{text.import}</Button></form>
+    <form className="mt-4 flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); void action('importAsset', { asset: tokenAddress.trim() }) }}>
+      <input className="min-w-0 flex-1 rounded-xl bg-white/5 px-3 py-2 text-sm" value={tokenAddress} onChange={e => setTokenAddress(e.target.value)}
+        placeholder={tokenAddressLabel} aria-label={tokenAddressLabel} autoComplete="off" autoCapitalize="none" spellCheck={false} />
+      <Button type="submit" size="sm" disabled={busy || !owner || !tokenAddress.trim()}>{text.import}</Button></form>
     {(error || networkUnavailable) && <p className="mt-3 text-sm text-red-300" role="alert">{error || text.stale}</p>}
     {inventory?.receipts.map(row => <p key={row.txid} className="mt-2 break-all text-xs">{row.status === 'confirmed' ? text.confirmed : row.status === 'failed' ? text.failed : row.status === 'unknown' ? text.pending : text.submitted} {row.txid}</p>)}
   </section>

@@ -34,7 +34,9 @@ const formatCoinAmount = (value: string | number, decimals: number) => {
 
 export const formatAmount = (value: string | number, ticker?: string) => {
   const module = coinModuleRegistry.all().find(item => item.coin.ticker === ticker?.toUpperCase())
-  const decimals = module ? coinModuleRegistry.descriptor(module.id)?.decimals ?? DEFAULT_COIN_DECIMALS : DEFAULT_COIN_DECIMALS
+  const decimals = module
+    ? coinModuleRegistry.descriptor(module.id)?.decimals ?? Math.round(Math.log10(module.coin.satsPerCoin ?? 10 ** DEFAULT_COIN_DECIMALS))
+    : DEFAULT_COIN_DECIMALS
   const amount = formatCoinAmount(value, decimals)
   return ticker ? `${amount} ${ticker}` : amount
 }

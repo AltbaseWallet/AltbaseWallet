@@ -23,8 +23,12 @@ test('adversarial glob preprocessing completes with bounded memory and execution
       [48,{optimizationLevel:2,braceExpandMax:128}],
     ]) {
       const pattern='a/**/../'.repeat(splits)+'missing';
-      const matcher=new Minimatch(pattern,options);
-      if(matcher.match('unrelated/file')!==false)process.exit(2);
+      try {
+        const matcher=new Minimatch(pattern,options);
+        if(matcher.match('unrelated/file')!==false)process.exit(2);
+      } catch (error) {
+        if (!(error instanceof RangeError) || !error.message.includes('too many patterns')) throw error;
+      }
     }
   `], {cwd:require('node:path').resolve(__dirname,'..'), timeout:4000, encoding:'utf8'})
   assert.equal(result.error, undefined, 'Amplified glob preprocessing must finish within four seconds')

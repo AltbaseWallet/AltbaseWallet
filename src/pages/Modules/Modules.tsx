@@ -12,7 +12,6 @@ import { CoinIcon } from '../../components/wallet/CoinIcon'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { reloadInstalledModules } from '../../services/moduleReloadService'
-import { DelistingNotice } from '../../components/wallet/DelistingNotice'
 
 export default function Modules() {
   const text = useModuleLabels()
@@ -50,7 +49,6 @@ export default function Modules() {
   }
   return <main className="min-h-screen bg-ink p-4 text-slate-100 sm:p-8" data-testid="modules-page">
     <div className="mx-auto max-w-5xl space-y-5">
-      <DelistingNotice />
       <Link className="inline-flex items-center gap-2 text-sm text-slate-400" to={unlocked ? '/app' : '/'}><ArrowLeft size={16} />{text[3]}</Link>
       <Card>
         <h1 className="flex items-center gap-3 text-2xl font-bold"><Puzzle />{text[0]}</h1>

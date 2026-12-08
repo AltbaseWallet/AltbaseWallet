@@ -189,10 +189,47 @@ async function main() {
   fs.writeFileSync(path.join(run, 'modules.png'), Buffer.from(screenshot.data, 'base64'))
   const mining = await require('./qa-mining-install.cjs')(evaluate)
   const accountIcons = process.argv.includes('--account-icons') ? await require('./qa-account-icon-flow.cjs')(evaluate) : undefined
+  let portfolio
+  if (process.argv.includes('--portfolio')) {
+    await evaluate("location.hash='#/restore'")
+    await waitFor(() => evaluate("document.querySelectorAll('input[autocomplete=off]').length===12"), 'portfolio test profile form')
+    await evaluate(`(async () => {
+      const generated=await window.altbaseWallet.core({method:'generatePhrase',params:{}})
+      if(!generated.ok) return false
+      const data=new DataTransfer()
+      data.setData('text',generated.result.phrase)
+      document.querySelector('input[autocomplete=off]').dispatchEvent(new ClipboardEvent('paste',{bubbles:true,clipboardData:data}))
+      data.clearData()
+      generated.result.phrase=null
+      const password=crypto.randomUUID()+'Offline9!'
+      for (const input of document.querySelectorAll('input[type=password]')) {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,password)
+        input.dispatchEvent(new Event('input',{bubbles:true}))
+      }
+      document.querySelector('form input[type=checkbox]').click()
+      return true
+    })()`)
+    await waitFor(() => evaluate("Boolean(document.querySelector('button[type=submit]') && !document.querySelector('button[type=submit]').disabled)"),
+      'portfolio test profile ready')
+    await evaluate("document.querySelector('button[type=submit]').click()")
+    await waitFor(() => evaluate("location.hash==='#/app' && document.querySelectorAll('[data-coin-row]').length===37"),
+      'packaged portfolio after restoring the test profile', 65000)
+    await evaluate("document.querySelectorAll('[data-coin-row] img').forEach(image=>{image.loading='eager'})")
+    const rows = await waitFor(() => evaluate(`(() => {
+      const rows=[...document.querySelectorAll('[data-coin-row]')].filter(row=>row.dataset.coinRow!=='fixture-native')
+      return rows.length===36 && rows.every(row=>row.querySelector('img')?.naturalWidth>0) && rows.map(row=>row.dataset.coinRow)
+    })()`), 'all 36 packaged portfolio icons')
+    assert.equal(new Set(rows).size,36)
+    assert.equal(rows[0],'altbase')
+    for (const id of ['hypercoin','mydogecoin','nonsense','btgs']) assert.ok(!rows.includes(id))
+    portfolio={coins:rows,iconsLoaded:rows.length,pinnedFirst:rows[0],duplicateRows:rows.length-new Set(rows).size}
+    const capture=await cdp('Page.captureScreenshot',{format:'png'})
+    fs.writeFileSync(path.join(run,'portfolio.png'),Buffer.from(capture.data,'base64'))
+  }
   const result = { at: new Date().toISOString(), passed: true, packagedMain: true, isolatedProfile: true,
     normalSandboxedLaunch: true, sandbox, modulesFolderOpened, commonModulesDirectory: true, compatibilityModules: 33, listedCompatibilityModules: 29, delisted: ['hypercoin', 'mydogecoin', 'nonsense', 'btgs'],
     accountModules: 6, verifiedBinaryModules, nativeMappingsVerified, moduleWasmLoaded: true, compiledAccountLibraryLoaded: true, liveTron, installedFixtureDiscovered: true, packagedNativeHostLoaded: true, mining,
-    accountIcons, iconsLoaded: true, vaultHealth: true, sourceVault, sourceVaultMapped, realTransactions: 0, evidence: path.relative(root, run) }
+    accountIcons, portfolio, iconsLoaded: true, vaultHealth: true, sourceVault, sourceVaultMapped, realTransactions: 0, evidence: path.relative(root, run) }
   fs.writeFileSync(path.join(run, 'result.json'), JSON.stringify(result, null, 2) + '\n')
   console.log(JSON.stringify(result))
 }

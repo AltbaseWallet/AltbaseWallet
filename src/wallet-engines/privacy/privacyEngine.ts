@@ -5,11 +5,9 @@ import { toBaseUnits } from '../../utils/decimalAmount'
 import type { WalletEngine, WalletFeeEstimate } from '../types'
 
 export const PRIVACY_AUTO_FEES: Record<PrivacyCoin, string> = {
-  // A standard Epicbox send spends one wallet output and creates the
-  // recipient plus change outputs: (1 * 4 + 2 * 1 + 1) * 0.001 EPIC.
-  // The native MAX path recalculates this when the selected input/output
-  // shape differs, but it needs this realistic seed fee to start that loop.
-  epic: '0.007',
+  // EPIC weights a standard send with one input, two outputs and one kernel
+  // as (4 * 2 + 1 - 1) * 0.001. MAX recalculates for the selected outputs.
+  epic: '0.008',
   zano: '0.01',
   monero: '0.0001',
 }
@@ -24,14 +22,19 @@ const decimalsForScale = (scale = 100_000_000) => {
   return value === 1 ? decimals : 8
 }
 
-export const privacyFeeForCoin = (coinId: string, satsPerCoin = 100_000_000): WalletFeeEstimate | null => {
-  const fee = PRIVACY_AUTO_FEES[coinId as PrivacyCoin]
+const privacyFeeEstimate = (fee: string | undefined, satsPerCoin: number): WalletFeeEstimate | null => {
   if (!fee) return null
   return {
     satoshis: Number(toBaseUnits(fee, decimalsForScale(satsPerCoin))),
     coin: fee,
   }
 }
+
+export const privacyFeeForCoin = (coinId: string, satsPerCoin = 100_000_000) =>
+  privacyFeeEstimate(PRIVACY_AUTO_FEES[coinId as PrivacyCoin], satsPerCoin)
+
+export const privacyMinimumFeeForCoin = (coinId: string, satsPerCoin = 100_000_000) =>
+  privacyFeeEstimate(coinId === 'epic' ? '0.001' : PRIVACY_AUTO_FEES[coinId as PrivacyCoin], satsPerCoin)
 
 const privacyAddressVariant = (address: string): AddressVariant => ({
   id: 'privacy',
@@ -66,7 +69,7 @@ export const privacyEngine: WalletEngine = {
   },
 
   async estimateMinimumFee(coin) {
-    return privacyFeeForCoin(coin.id, coin.satsPerCoin ?? 100_000_000)
+    return privacyMinimumFeeForCoin(coin.id, coin.satsPerCoin ?? 100_000_000)
   },
 
   async estimateMaxSend(coin, _address, feeCoin, _toAddress, mnemonic) {

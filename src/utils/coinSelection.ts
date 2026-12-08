@@ -5,6 +5,8 @@ const fiatValue = (coin: Coin) =>
   typeof coin.fiatValue === 'number' && Number.isFinite(coin.fiatValue) ? coin.fiatValue : 0
 
 export const compareCoinsByPortfolioValue = (a: Coin, b: Coin) => {
+  const byPinned = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
+  if (byPinned !== 0) return byPinned
   const byValue = fiatValue(b) - fiatValue(a)
   if (Math.abs(byValue) > 0.00000001) return byValue
   const byBalance = compareAmounts(b.balance || '0', a.balance || '0')

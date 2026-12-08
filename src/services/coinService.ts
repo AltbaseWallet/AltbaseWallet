@@ -5,6 +5,8 @@ import { getWalletStorageScope } from './walletScopeService'
 import type { WalletAddresses } from './walletService'
 import { applyCachedCoinRuntime, toCachedCoinRuntime, type CachedCoinRuntime } from './coinRuntimeCache'
 import { marketPriceService } from './marketPriceService'
+import { ALTBASE_COIN_ID } from '../builtin-coins/altbase'
+import { isAltbaseAccountAddress } from '../utils/altbaseAddress'
 
 const COINS_KEY = 'coins'
 const WALLET_ADDRESSES_KEY = 'wallet-addresses'
@@ -26,6 +28,7 @@ const loadCoins = (): Coin[] => {
 
   return catalog().map((base) => {
     const stored = persistedById.get(base.id)
+    const address = addresses[base.id] ?? ''
     return {
       ...applyCachedCoinRuntime(base, stored),
       cryptoParams: base.cryptoParams,
@@ -33,7 +36,8 @@ const loadCoins = (): Coin[] => {
       walletEngine: base.walletEngine,
       utxoReadProfile: base.utxoReadProfile,
       deferStartupBalance: base.deferStartupBalance,
-      address: addresses[base.id as keyof WalletAddresses] ?? '',
+      address: base.status === 'awaiting-network' || (base.id === ALTBASE_COIN_ID && !isAltbaseAccountAddress(address))
+        ? '' : address,
     }
   })
 }
@@ -56,13 +60,13 @@ export const coinService = {
   },
 
   async toggleFavorite(id: string) {
-    const coins = loadCoins().map((coin) => (coin.id === id ? { ...coin, favorite: !coin.favorite } : coin))
+    const coins = loadCoins().map((coin) => coin.id === id && !coin.pinned ? { ...coin, favorite: !coin.favorite } : coin)
     saveCoins(coins)
     return coins
   },
 
   async toggleEnabled(id: string) {
-    const coins = loadCoins().map((coin) => (coin.id === id ? { ...coin, enabled: !coin.enabled } : coin))
+    const coins = loadCoins().map((coin) => coin.id === id && !coin.pinned ? { ...coin, enabled: !coin.enabled } : coin)
     saveCoins(coins)
     return coins
   },

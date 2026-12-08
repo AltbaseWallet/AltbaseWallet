@@ -1,4 +1,5 @@
 import type { PluginCatalog } from '../services/pluginService'
+import type { AppUpdateStatus } from '../services/appUpdateService'
 export {}
 
 declare global {
@@ -11,6 +12,11 @@ declare global {
           openDirectory: () => Promise<{ ok: boolean; error?: string }>
         }
         openExternal: (url: string) => Promise<{ ok: boolean }>
+        appUpdate: {
+          status: () => Promise<{ ok: boolean; result?: AppUpdateStatus }>
+          download: (version: string) => Promise<{ ok: boolean; result?: AppUpdateStatus }>
+          onStatus: (listener: (status: AppUpdateStatus) => void) => () => void
+        }
         notify: (payload: { title?: string; body: string }) => Promise<{ ok: boolean; error?: string }>
         debugLog?: (payload: { coin: string; line: string }) => Promise<{ ok: boolean; path?: string; error?: string }>
         coinSdk: (request: { coin: string; method: string; params: Record<string, unknown> }) => Promise<{ ok: boolean; result?: Record<string, unknown>; error?: string; txid?: string; uncertain?: boolean }>

@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test'), assert = require('node:assert/strict')
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os')
-const { prepareModuleDirectory } = require('../electron/plugins/module-directory.cjs')
+const { prepareModuleDirectory, withModuleDirectoryLock } = require('../electron/plugins/module-directory.cjs')
 const { PluginManager } = require('../electron/plugins/manager.cjs')
 
 function fixture(t) {
@@ -48,13 +48,36 @@ test('stock updates preserve custom modifications, intentional removals and modu
   assert.equal(fs.readFileSync(data, 'utf8'), 'retained public scan result')
 })
 
-test('module initialization waits for another writer instead of exposing duplicate module roots', async t => {
+test('module initialization recovers a stale lock when the operating system reuses the process ID', async t => {
   const { source, directory } = fixture(t); fs.mkdirSync(directory)
   const lock = path.join(directory, '.module-setup.lock'); fs.writeFileSync(lock, String(process.pid))
-  const timer = setTimeout(() => fs.unlinkSync(lock), 100); t.after(() => clearTimeout(timer))
   await prepareModuleDirectory(source, directory)
   assert.equal(fs.existsSync(path.join(directory, 'bitcoin/manifest.json')), true)
   assert.equal(fs.existsSync(lock), false)
+})
+
+test('parallel module operations hold the shared lock until the running writer finishes', async t => {
+  const { source, directory } = fixture(t)
+  let release
+  const writer = withModuleDirectoryLock(directory, () => new Promise(resolve => { release = resolve }))
+  const reader = prepareModuleDirectory(source, path.join(directory, '..', 'modules'))
+  try {
+    await new Promise(resolve => setTimeout(resolve, 120))
+    assert.equal(fs.existsSync(path.join(directory, 'bitcoin/manifest.json')), false)
+  } finally { release() }
+  await Promise.all([writer, reader])
+  assert.equal(fs.existsSync(path.join(directory, 'bitcoin/manifest.json')), true)
+  assert.equal(fs.existsSync(path.join(directory, '.module-setup.lock')), false)
+})
+
+test('module initialization rejects a lock link without altering its target', { skip: process.platform === 'win32' }, async t => {
+  const { root, source, directory } = fixture(t)
+  fs.mkdirSync(directory)
+  const canary = path.join(root, 'lock-canary')
+  fs.writeFileSync(canary, String(process.pid))
+  fs.symlinkSync(canary, path.join(directory, '.module-setup.lock'))
+  await assert.rejects(prepareModuleDirectory(source, directory), /Invalid module directory lock/)
+  assert.equal(fs.readFileSync(canary, 'utf8'), String(process.pid))
 })
 
 test('an unrecognized or symlinked stock marker cannot authorize overwriting custom code', async t => {

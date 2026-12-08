@@ -14,8 +14,27 @@ const [platform, arch] = targets[target]
 const executable = target.startsWith('win32') ? '.exe' : ''
 const requireBinary = file => require('./runtime-platform.cjs').requireBinary(file, target)
 const stagedCore = path.join(root, 'native-core-stage', target)
-require('./build-vault.cjs').buildVault(target)
+const reuseVault = process.argv.includes('--reuse-staged-vault')
+if (!reuseVault) require('./build-vault.cjs').buildVault(target)
 const core = fs.existsSync(stagedCore) ? stagedCore : path.join(root, 'native-core')
+if (reuseVault) {
+  const receipt = JSON.parse(fs.readFileSync(path.join(root, 'local-checks/vault-builds', target + '.json'), 'utf8'))
+  const expected = platform === 'win' ? ['altbase_wallet_vault.dll', 'altbase_vault_bridge.exe']
+    : [platform === 'mac' ? 'libaltbase_wallet_vault.dylib' : 'libaltbase_wallet_vault.so', 'altbase_vault_bridge']
+  if (receipt.target !== target || !receipt.builtFromProjectSource || receipt.binaries?.length !== expected.length) {
+    throw Error('A verified staged vault build is required for ' + target)
+  }
+  for (const name of expected) {
+    const binary = path.join(core, name)
+    const entry = receipt.binaries.find(value => value.name === name)
+    requireBinary(binary)
+    if (!entry || fs.statSync(binary).size !== entry.size ||
+      crypto.createHash('sha256').update(fs.readFileSync(binary)).digest('hex') !== entry.sha256) {
+      throw Error('Staged vault binary does not match its verified build: ' + name)
+    }
+  }
+  console.log(`Verified existing vault binaries for ${target}`)
+}
 const moduleStage = require('./stage-coin-binaries.cjs').stageCoinBinaries(target).directory
 const host = `native-plugin-host/bin/${target}/altbase_plugin_host${executable}`
 requireBinary(path.join(root, host))
@@ -66,10 +85,19 @@ if (result.status === 0 && platform === 'linux') {
 if (result.status === 0 && platform === 'win') {
   console.log(JSON.stringify(require('./finalize-windows-executable.cjs').finalizeWindowsExecutable(root, process.env.ALTBASE_PACKAGE_OUTPUT ? path.join(path.resolve(process.env.ALTBASE_PACKAGE_OUTPUT), 'win-unpacked') : undefined)))
   if (process.argv.includes('--msi')) {
-    const appDirectory = path.join(path.resolve(process.env.ALTBASE_PACKAGE_OUTPUT || path.join(root, 'artifacts')), 'win-unpacked')
+    const output = path.resolve(process.env.ALTBASE_PACKAGE_OUTPUT || path.join(root, 'artifacts'))
+    const appDirectory = path.join(output, 'win-unpacked')
+    const msiOutput = process.env.ALTBASE_WINDOWS_MSI_OUTPUT || path.join(
+      process.env.ALTBASE_WINDOWS_INSTALLER_DIRECTORY || output,
+      `Altbase-Wallet-Windows-x64-v${require('../package.json').version}.msi`,
+    )
     const installer = spawnSync(command, process.platform === 'linux'
       ? ['-c', require('./build-limits.cjs').cpu, process.execPath, 'scripts/package-windows-msi.cjs']
-      : ['scripts/package-windows-msi.cjs'], { cwd: root, stdio: 'inherit', env: { ...process.env, ALTBASE_WINDOWS_APP_DIRECTORY: appDirectory } })
+      : ['scripts/package-windows-msi.cjs'], { cwd: root, stdio: 'inherit', env: { ...process.env,
+        ALTBASE_WINDOWS_APP_DIRECTORY: appDirectory,
+        ALTBASE_WINDOWS_MSI_OUTPUT: msiOutput,
+        ALTBASE_WINDOWS_INSTALLER_DIRECTORY: path.dirname(msiOutput),
+      } })
     if (installer.error) throw installer.error
     process.exit(installer.status ?? 1)
   }

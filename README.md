@@ -2,7 +2,7 @@
 
 Altbase Wallet, developed in this working directory with runtime coin discovery. The directory name does not name a separate product. A new coin can be installed as a native library or a JavaScript package without changing or rebuilding the wallet.
 
-Current local version: **0.1.13**. See the [branding, icon and audit corrections](docs/AUDIT-ICONS-2026-09-26.md). EVM, SOL and TRX modules use PublicNode; token logos download only when a contract is explicitly added. See [account modules and checks](docs/ACCOUNT-MODULES-2026-09-26.md) and [backend module delivery](docs/MODULE-DELIVERY.md). See the [cryptographic audit follow-up](docs/CRYPTO-AUDIT-2026-09-24.md) for the verified elliptic correction and BitGo/CKB/JoyID/Nexa signing checks. The [earlier full audit](docs/AUDIT-2026-09-24.md) covers the module, profile and interface fixes.
+Current version **0.1.16** introduces **Altbase Coin (ALTB)**, a core part of the Altbase ecosystem. ALTB is built into the wallet and pinned at the top of the portfolio. The optional Mining module provides SHA-256d CPU mining through the Altbase pool. See the [changelog](CHANGELOG.md), [account module documentation](docs/ACCOUNT-MODULES-2026-09-26.md) and [backend module delivery](docs/MODULE-DELIVERY.md).
 
 The [October 4 audit](docs/AUDIT-2026-10-04.md) records the current MAX, account preparation, worker/download/session fixes, dependency corrections, Linux/Windows GUI checks and artifact hashes. The portable account modules are **0.1.5**. See [the current changelog](CHANGELOG.md) for changes since the earlier public release.
 
@@ -10,7 +10,9 @@ Each coin module implements its connection to a local node, remote node or backe
 
 ## Run the local builds
 
-Windows x64: unpack `artifacts/Altbase-Wallet-Windows-v0.1.13.zip` and launch `Altbase Wallet.exe`. Keep the complete extracted folder together. Existing profile storage is retained across this branding correction. The Windows application and DLL discovery were checked on native Windows 11; normal MSI installation and removal were also checked under Wine.
+On Windows x64, extract `Altbase-Wallet-Windows-v0.1.16.zip` and run the MSI inside it. The installer uses the existing wallet profile when upgrading.
+
+On Linux x64, make `Altbase-Wallet-Linux-x64-v0.1.16.AppImage` executable and launch it. On macOS, extract the universal ZIP and move **Altbase Wallet.app** to a writable Applications folder.
 
 Linux:
 
@@ -77,7 +79,7 @@ xvfb-run -a -s '-screen 0 1440x1000x24' node scripts/qa-windows-app.cjs
 
 This checkout stages Linux and Windows compatibility binaries in separate directories. Windows resources were selected from the existing local 0.1.9 MSI without reading private source; [provenance and hashes](docs/windows-runtime-source.json) are retained. To reproduce staging, use `taskset -c 0 python3 scripts/stage-windows-runtime.py /path/to/Altbase-Wallet-Windows-v0.1.9.msi` (requires `msiinfo` and `libarchive`).
 
-Windows packaging validates PE32+ x64 headers and excludes Linux native Node addons. The packaged Windows native addon was loaded directly, without allowing a JavaScript fallback. `npm run dist:mac` still requires matching staged compatibility binaries; a full macOS application has not been built or tested for this working copy.
+Windows packaging validates PE32+ x64 headers and excludes Linux native Node addons. `npm run dist:mac` packages Intel and Apple Silicon in a single universal ZIP and requires the matching staged compatibility libraries and macOS SDK.
 
 The packager uses `--publish never`. Source and release publication are separate explicit operations.
 
@@ -95,8 +97,8 @@ See [the plugin API](docs/PLUGIN-API.md) for development and [the current audit 
 
 ## Release updates and source repositories
 
-The application checks `https://api.altbase.io/api/v1/app/update` and displays a verified newer release through its update notice. Optional notices can be dismissed for the local day. An unavailable feed does not prevent startup. Downloads open the official website or the official wallet release repository.
+The wallet checks `https://api.altbase.io/api/v1/app/update` for a newer release. Open the update arrow and select **Update** to download from the official GitHub release. The wallet checks the package size and SHA-256 digest before staging it. Close the wallet to apply the update, then reopen it. The in-app installer supports Windows MSI installations, Linux AppImages and writable unpacked Linux and macOS installations.
 
 Every coin and feature module remains in its own repository; the main repository pins them as Git submodules. `GITHUB-REPOSITORIES.json` records the source directories and repositories. Use `git clone --recurse-submodules https://github.com/AltbaseWallet/AltbaseWallet.git` for a complete checkout. A populated local export already includes its public module source. The local protected vault implementation is required for a fresh vault compilation; it is never substituted or included in new uploads.
 
-Current application changes are described in [CHANGELOG.md](CHANGELOG.md). PublicNode discovery restrictions, externally missing token icons and the unavailable macOS build toolchain remain explicit platform limits.
+Current application changes are described in [CHANGELOG.md](CHANGELOG.md). Token discovery and available token metadata depend on the network and its public RPC endpoints.

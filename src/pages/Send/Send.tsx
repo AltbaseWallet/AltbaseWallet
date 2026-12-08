@@ -5,7 +5,7 @@ import AccountSend from './AccountSend'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, Check, Loader2, RefreshCw, Search, SendHorizontal } from 'lucide-react'
 import { z } from 'zod'
 import { Button } from '../../components/ui/Button'
@@ -13,6 +13,7 @@ import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
 import { Modal } from '../../components/ui/Modal'
 import { CoinIcon } from '../../components/wallet/CoinIcon'
+import { AwaitingNetworkCard } from '../../components/wallet/AwaitingNetworkCard'
 import { CoinStatusBadge } from '../../components/wallet/CoinStatusBadge'
 import { SeedPhraseWarning } from '../../components/wallet/SeedPhraseWarning'
 import { useAuthStore } from '../../store/authStore'
@@ -25,10 +26,11 @@ import { addAmounts, compareAmounts, fromBaseUnits, toBaseUnits } from '../../ut
 import { pickDefaultCoinId, sortCoinsByPortfolioValue } from '../../utils/coinSelection'
 import { isPrivacyCoin } from '../../utils/privacyCoins'
 import { isSpendApprovalChanged, shouldLockFinalFee } from '../../utils/sendFeePolicy'
+import { transactionRoute } from '../../utils/transactionRoute'
 import { withPreflightTimeout } from '../../utils/preflightTimeout'
 import { showSystemNotification } from '../../utils/systemNotification'
 import { translate, useT } from '../../utils/i18n'
-import { privacyFeeForCoin, walletEngineRegistry } from '../../wallet-engines/registry'
+import { privacyFeeForCoin, privacyMinimumFeeForCoin, walletEngineRegistry } from '../../wallet-engines/registry'
 
 const buildSchema = (lang: import('../../types/settings').Language) =>
   z.object({
@@ -104,7 +106,20 @@ const subtractAmounts = (amount: string, fee: string, decimals = 8) => {
 export default function Send() {
   const [query] = useSearchParams()
   const selected = useCoinStore(s => s.selectedCoinId)
-  const id = query.get('coin') || selected || ''
+  const t = useT()
+  const requested = query.get('coin')
+  const id = requested || selected || ''
+  const coin = requested ? coinModuleRegistry.get(requested)?.coin : undefined
+  if (coin?.status === 'awaiting-network') {
+    return (
+      <div className="space-y-4">
+        <AwaitingNetworkCard coin={coin} />
+        <Link to="/app/send" className="inline-flex items-center gap-2 text-sm text-slate-300 hover:text-white">
+          <ArrowLeft size={17} />{t('sendCoins')}
+        </Link>
+      </div>
+    )
+  }
   return isAccountModule(id) ? <AccountSend key={`${id}:${query.get('asset') || ''}`} coinId={id} /> : <LegacySend />
 }
 
@@ -194,7 +209,8 @@ function LegacySend() {
   }
 
 
-  const enabledCoins = useMemo(() => coins.filter((c) => c.enabled && (c.walletEngine !== 'plugin' || coinModuleRegistry.descriptor(c.id)?.capabilities.includes('send'))), [coins])
+  const enabledCoins = useMemo(() => coins.filter((c) => c.enabled && c.status !== 'awaiting-network'
+    && (c.walletEngine !== 'plugin' || coinModuleRegistry.descriptor(c.id)?.capabilities.includes('send'))), [coins])
   const pendingOutgoingCoins = useMemo(() => {
     const locked = new Set<string>()
     for (const tx of transactions) {
@@ -312,11 +328,10 @@ function LegacySend() {
     const coin = liveCoinRef.current
     if (!coin || !liveCoinFeeId) return
     if (liveCoinPrivacy) {
-      const fee = privacyFeeForCoin(liveCoinFeeId, liveCoinSatsPerCoin)?.coin
-      if (fee) {
-        const minFee = { satoshis: feeTextToSats(fee, liveCoinSatsPerCoin), coin: fee, exact: true }
+      const minimum = privacyMinimumFeeForCoin(liveCoinFeeId, liveCoinSatsPerCoin)
+      if (minimum) {
         void Promise.resolve().then(() => {
-          if (requestSeq === minimumFeeRequestSeqRef.current) setMinimumFeeEstimate(minFee)
+          if (requestSeq === minimumFeeRequestSeqRef.current) setMinimumFeeEstimate(minimum)
         })
       }
       return
@@ -830,7 +845,7 @@ function LegacySend() {
       setConfirming(null)
       const ticker = liveCoin?.ticker ?? ''
       showSystemNotification(t('sentToast', { amount: confirming.amount, ticker }))
-      navigate(`/app/tx/${tx.txHash}`, { state: { transaction: tx } })
+      navigate(transactionRoute(tx), { state: { transaction: tx } })
     } catch (err) {
       if (isSpendApprovalChanged(err)) {
         setConfirming(null)

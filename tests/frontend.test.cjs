@@ -62,10 +62,58 @@ test('plugin transaction identifiers preserve case during history deduplication'
   const tx={coinId:'case-sensitive',id:'fixture',txHash:'AbCd'}
   assert.notEqual(api.transactionIdentityKey(tx),api.transactionIdentityKey({...tx,txHash:'abcd'}))
 })
+test('Altbase Coin history replaces the outgoing fee estimate with the confirmed receipt fee', () => {
+  const pending = { id: 'altb-pending', coinId: 'altbase', txHash: '0x' + 'ab'.repeat(32),
+    type: 'outgoing', status: 'pending', amount: '3', fee: '0.006', createdAt: '2026-12-01T10:00:00Z' }
+  const confirmed = { ...pending, id: 'altb-confirmed', txHash: '0x' + 'AB'.repeat(32),
+    status: 'confirmed', blockHeight: 200_001, fee: '0.0021' }
+
+  const transactions = api.dedupeTransactionsByIdentity([pending, confirmed])
+  assert.equal(transactions.length, 1)
+  assert.equal(transactions[0].status, 'confirmed')
+  assert.equal(transactions[0].amount, '3')
+  assert.equal(transactions[0].fee, '0.0021')
+})
 test('coins installed after module imports appear in the catalog without rebuilding', async () => {
-  install([]); assert.equal(api.allCoins().length, 0)
-  install([definition()]); assert.equal(api.allCoins()[0].id, 'late-installed-coin')
-  assert.equal((await api.coinService.getCoins())[0].walletEngine, 'plugin')
+  install([]); assert.deepEqual(Array.from(api.allCoins(), c => c.id), ['altbase'])
+  const module = definition()
+  install([module])
+  assert.equal((await api.coinService.getCoinById(module.id)).walletEngine, 'plugin')
+})
+test('Altbase Coin remains pinned through catalog refreshes and stale profile data', async () => {
+  data.clear()
+  const shadow = definition('altbase')
+  const alias = definition('altbase-alias'); alias.coin.id = 'altbase'
+  assert.equal(install([shadow, alias]).modules.length, 0)
+  assert.equal(api.coinModuleRegistry.isPlugin('altbase'), false)
+  assert.equal(api.coinModuleRegistry.descriptor('altbase'), undefined)
+  api.storageService.set('wallet-addresses', { altbase: 'STALE_PUBLIC_FIXTURE' })
+  await api.coinService.saveCoins([{ ...shadow.coin, balance: '9', status: 'active', enabled: false, favorite: true }])
+  const coin = await api.coinService.getCoinById('altbase')
+  assert.equal(coin.name, 'Altbase Coin')
+  assert.equal(coin.walletEngine, 'altbase-account')
+  assert.equal(coin.status, 'syncing')
+  assert.equal(coin.ticker, 'ALTB')
+  assert.equal(api.formatAmount('0.000000000000000001', 'ALTB'), '0.000000000000000001 ALTB')
+  assert.equal(coin.balance, '')
+  assert.equal(coin.address, '')
+  assert.equal(coin.pinned, true)
+  assert.equal(coin.enabled, true)
+  assert.equal(coin.favorite, false)
+  assert.equal(api.privacyBalanceDisplay(coin, 'ready').hideZero, true)
+  assert.equal(api.isAltbaseAccountAddress('0x0050af0000000000000000000000000000000000'), true)
+  assert.equal(api.isAltbaseAccountAddress('0x0080af0000000000000000000000000000000000'), false)
+  const other = definition()
+  other.coin.pinned = true
+  install([other])
+  const installed = await api.coinService.getCoinById(other.id)
+  assert.equal(installed.pinned, undefined)
+  assert.equal(api.sortCoinsByPortfolioValue([{ ...installed, fiatValue: 20 }, coin])[0].id, 'altbase')
+  await api.coinService.toggleEnabled('altbase')
+  await api.coinService.toggleEnabled(other.id)
+  assert.equal((await api.coinService.getCoinById('altbase')).enabled, true)
+  assert.equal((await api.coinService.getCoinById(other.id)).enabled, false)
+  data.clear()
 })
 test('delisted coins stay out of both the module GUI catalog and runtime registry after refresh', async () => {
   const retained = definition('late-installed-coin')
@@ -78,11 +126,11 @@ test('delisted coins stay out of both the module GUI catalog and runtime registr
   assert.equal(api.coinModuleRegistry.descriptor('mydogecoin'), undefined)
   assert.equal(api.coinModuleRegistry.get('nonsense'), undefined)
   assert.equal(api.coinModuleRegistry.get('btgs'), undefined)
-  assert.deepEqual(Array.from(await api.coinService.getCoins(), c => c.id), [retained.id])
+  assert.deepEqual(Array.from(await api.coinService.getCoins(), c => c.id), ['altbase', retained.id])
   assert.deepEqual(catalogModules, original, 'the installed/backend catalog is preserved')
   const alias = definition('alias'); alias.coin.id = 'hypercoin'
   install([alias, definition('mydogecoin'), retained])
-  assert.deepEqual(Array.from(api.allCoins(), c => c.id), [retained.id])
+  assert.deepEqual(Array.from(api.allCoins(), c => c.id), ['altbase', retained.id])
 })
 test('delisting and saving visible coins preserves cached balances for older wallets', async () => {
   data.clear()
@@ -124,7 +172,7 @@ test('temporarily removing a module preserves its wallet preferences and cached 
   data.clear(); const a = definition('preference-coin'); install([a])
   await api.coinService.saveCoins([{ ...a.coin, balance: '9', favorite: true, enabled: false }])
   install([]); await api.coinService.saveCoins([])
-  install([a]); const restored = (await api.coinService.getCoins())[0]
+  install([a]); const restored = await api.coinService.getCoinById(a.id)
   assert.equal(restored.balance, '9'); assert.equal(restored.favorite, true); assert.equal(restored.enabled, false)
 })
 const snapshot = () => ({ coin: 'late-installed-coin', network: { ok: true, coin: 'late-installed-coin', chain: 'local-fixture', blocks: 100, headers: 100, initialBlockDownload: false },

@@ -24,6 +24,11 @@ const isRpcOverloadError = (error) =>
   /non-json rpc response \(500\)|work queue depth|upstream timeout|socket hang up|econnreset/i
     .test(String(error?.message || ''))
 
+const earliestRetainedHeight = (info) => {
+  const pruneHeight = Number(info.pruneheight)
+  return info.pruned && Number.isSafeInteger(pruneHeight) && pruneHeight >= 0 ? pruneHeight : 0
+}
+
 /**
  * Build a Set of legacy + cashaddr representations for an address so we can
  * match a wide variety of fork formats in a single string-compare. For most
@@ -307,20 +312,19 @@ const scanBlocks = async (idx, rpc, fromHeight, toHeight, { reverse = false } = 
   }
 }
 
-/** Back-fill a single address — scan the last BACKFILL_BLOCKS for it. */
-const backfillForAddress = async (idx, rpc, address) => {
+/** Scan the retained part of the recent window for the watched addresses. */
+const backfillAddresses = async (idx, rpc, addresses) => {
   try {
     const info = await rpc('getblockchaininfo', [])
     const tip = Number(info.blocks || 0)
-    const from = Math.max(0, tip - BACKFILL_BLOCKS + 1)
-    logger.info('indexer.backfillStart', { coin: idx.coin, address, from, to: tip })
-    // Save current watched-set size — we want to scan ONLY for this address.
-    // The easiest is to scan the full block range and let watch-set matching
-    // filter; since this address is now in the set, it'll be picked up.
+    const from = Math.max(earliestRetainedHeight(info), tip - BACKFILL_BLOCKS + 1)
+    if (from > tip) return
+    logger.info('indexer.backfillStart', { coin: idx.coin, count: addresses.length, from, to: tip })
     await scanBlocks(idx, rpc, from, tip, { reverse: true })
+    for (const address of addresses) idx.markBackfilled?.(address)
     idx.flushIfDirty()
   } catch (err) {
-    logger.warn('indexer.backfillFailed', { coin: idx.coin, address, error: err.message })
+    logger.warn('indexer.backfillFailed', { coin: idx.coin, error: err.message })
   }
 }
 
@@ -360,13 +364,10 @@ class IndexerWorker {
         const info = await rpc('getblockchaininfo', [])
         const tip = Number(info.blocks || 0)
         const recentFrom = Math.max(0, tip - BACKFILL_BLOCKS + 1)
-        const pruneFrom = info.pruned && Number.isFinite(Number(info.pruneheight))
-          ? Number(info.pruneheight)
-          : 0
         const from = Math.max(
           idx.scannedHeight ? idx.scannedHeight + 1 : recentFrom,
           recentFrom,
-          pruneFrom,
+          earliestRetainedHeight(info),
         )
         if (from <= tip && idx.watched.size > 0) {
           await scanBlocks(idx, rpc, from, tip, { reverse: true })
@@ -400,8 +401,7 @@ class IndexerWorker {
         const info = await rpc('getblockchaininfo', [])
         const tip = Number(info.blocks || 0)
         if (tip > idx.scannedHeight) {
-          const pruneFrom = info.pruned && Number.isSafeInteger(info.pruneheight) ? info.pruneheight : 0
-          const from = Math.max(idx.scannedHeight + 1, pruneFrom, Math.max(0, tip - BACKFILL_BLOCKS + 1))
+          const from = Math.max(idx.scannedHeight + 1, earliestRetainedHeight(info), tip - BACKFILL_BLOCKS + 1)
           await scanBlocks(idx, rpc, from, tip)
           idx.scannedHeight = tip
           idx.dirty = true
@@ -428,12 +428,13 @@ class IndexerWorker {
     const lastAttemptAt = ctx.backfillAttemptedAt.get(address) ?? 0
     if (!wasNew && (
       ctx.idx.history(address).length > 0
+      || ctx.idx.isBackfilled?.(address)
       || Date.now() - lastAttemptAt < EMPTY_BACKFILL_RETRY_MS
     )) return
     ctx.pendingBackfillAddresses.add(address)
     if (!ctx.backfillBatch) {
       // scanBlocks matches the complete watched-address set, not just the
-      // address passed to backfillForAddress. Coalesce addresses that arrive
+      // addresses added in this batch. Coalesce addresses that arrive
       // together into one scan instead of serially repeating the same 2,000
       // blocks for every restored wallet. Addresses added while a scan is in
       // flight form one follow-up batch so none can miss its early blocks.
@@ -449,7 +450,7 @@ class IndexerWorker {
             for (const pendingAddress of addresses) {
               ctx.backfillAttemptedAt.set(pendingAddress, attemptedAt)
             }
-            await backfillForAddress(ctx.idx, ctx.rpc, addresses[0])
+            await backfillAddresses(ctx.idx, ctx.rpc, addresses)
           }
         })
         .finally(() => {

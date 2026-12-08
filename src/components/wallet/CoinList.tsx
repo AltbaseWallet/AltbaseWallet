@@ -28,11 +28,13 @@ export function CoinList({ coins, loading, header, onFavorite, onHide, onSelect,
   const [query, setQuery] = useState('')
   const [hideEmpty, setHideEmpty] = useState(false)
   const [sort, setSort] = useState<Sort>('value')
-  const hasFavorites = coins.some((coin) => coin.favorite)
+  const pinned = coins.filter((coin) => coin.pinned)
+  const hasUnpinnedCoins = coins.some((coin) => !coin.pinned)
+  const hasFavorites = coins.some((coin) => !coin.pinned && coin.favorite)
 
   const filtered = useMemo(() => {
     return coins
-      .filter((coin) => coin.enabled)
+      .filter((coin) => coin.enabled && !coin.pinned)
       .filter((coin) => `${coin.name} ${coin.ticker}`.toLowerCase().includes(query.toLowerCase()))
       .filter((coin) => (hideEmpty ? Number(coin.balance) > 0 : true))
       .sort((a, b) => {
@@ -41,13 +43,16 @@ export function CoinList({ coins, loading, header, onFavorite, onHide, onSelect,
         if (byFavorite !== 0) return byFavorite
         if (sort === 'name') return byName
         if (sort === 'balance') {
-          const byBalance = compareAmounts(b.balance || '0', a.balance || '0')
+          const byBalance = compareAmounts(b.balance || '0', a.balance || '0', 18)
           return byBalance || byName
         }
         const byValue = coinFiatValue(b) - coinFiatValue(a)
         return byValue || byName
       })
   }, [coins, hideEmpty, query, sort])
+  const renderCoin = (coin: Coin) => (
+    <CoinRow key={coin.id} coin={coin} onFavorite={onFavorite} onHide={onHide} onSelect={onSelect} />
+  )
 
   return (
     <div className="flex min-h-0 flex-col gap-3">
@@ -96,7 +101,9 @@ export function CoinList({ coins, loading, header, onFavorite, onHide, onSelect,
         <p className="rounded-[18px] border border-white/10 bg-white/6 p-4 text-sm text-slate-400">{t('loadingCoins')}</p>
       )}
 
-      {coins.length > 0 && filtered.length === 0 && (
+      {pinned.length > 0 && <div className="shrink-0 space-y-2">{pinned.map(renderCoin)}</div>}
+
+      {hasUnpinnedCoins && filtered.length === 0 && (
         <div className="rounded-[20px] border border-dashed border-white/15 p-8 text-center text-slate-400">
           <Search className="mx-auto mb-3" size={22} />
           {t('nothingFound')}
@@ -104,9 +111,7 @@ export function CoinList({ coins, loading, header, onFavorite, onHide, onSelect,
       )}
 
       <div className={`${scrollable ? 'min-h-0 flex-1 overflow-y-auto pr-1' : ''} space-y-2`}>
-        {filtered.map((coin) => (
-          <CoinRow key={coin.id} coin={coin} onFavorite={onFavorite} onHide={onHide} onSelect={onSelect} />
-        ))}
+        {filtered.map(renderCoin)}
       </div>
     </div>
   )

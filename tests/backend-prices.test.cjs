@@ -85,6 +85,31 @@ for (const filename of ['priceFeed.cjs', 'priceFeed-node2.cjs']) {
     assert.equal(calls.length, 1)
     assert.ok(new URL(calls[0]).searchParams.get('ids').split(',').includes('neoxa'))
   })
+  test(`${filename}: BC2 and Kerrigan retain a verified quote when LiveCoinWatch is unavailable`, async () => {
+    const result = await fixtureFeed(true, filename, {}, {
+      'livecoinwatch.com/': { status: 503 },
+      'nonkyc.io/api/v2/ticker/BC2_USDT': { data: { ticker_id: 'BC2_USDT', last_price: '0.063' } },
+      'nonkyc.io/api/v2/ticker/KRGN_USDT': { data: { ticker_id: 'OTHER_USDT', last_price: '9' } },
+      'trade.nestex.one/api/cg/tickers/KRGN_USDT': { data: { ticker_id: 'KRGN_USDT', last_price: '0.011' } },
+    })
+    assert.equal(result.prices.bitcoin2, 0.063)
+    assert.equal(result.prices.kerrigan, 0.011)
+  })
+  test(`${filename}: fallback prices use the network CoinGecko IDs and preserve valid primary prices`, async () => {
+    const result = await fixtureFeed(true, filename, { BC2: 0.062 }, {
+      'nonkyc.io/api/v2/ticker/BCH2_USDT': { data: { ticker_id: 'BCH2_USDT', last_price: '1junk' } },
+      'api.coingecko.com/': { data: {
+        bitcoinii: { usd: 0.063 }, 'bitcoin-cash-ii': { usd: 0.018 },
+        'satoshi-cash-network': { usd: 0.019 }, scash: { usd: 999 },
+        'pepecoin-network': { usd: 0.00008 }, pepe: { usd: 999 },
+      } },
+    })
+    assert.equal(result.prices.bitcoin2, 0.062)
+    assert.equal(result.prices.bitcoincashii, 0.018)
+    assert.equal(result.prices.scash, 0.019)
+    assert.equal(result.prices.pepecoin, 0.00008)
+    assert.ok(!result.calls.some(url => url.includes('/ticker/BC2_USDT')))
+  })
 }
 for (const filename of ['priceFeed.cjs', 'priceFeed-node2.cjs']) for (const useLcw of [true, false]) test(`${filename}: existing ${useLcw ? 'LCW' : 'CoinGecko fallback'} feed prices six native networks, Arbitrum uses ETH`, async () => {
   const result = await fixtureFeed(useLcw, filename)

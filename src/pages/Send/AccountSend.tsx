@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
-import { accountRequest, type AccountInventory, type TransferPreview } from '../../services/accountAssetsService'
+import { AccountRequestError, accountRequest, type AccountInventory, type TransferPreview } from '../../services/accountAssetsService'
 import { walletService } from '../../services/walletService'
 import { useCoinStore } from '../../store/coinStore'
 import { useTransactionStore } from '../../store/transactionStore'
@@ -34,13 +34,24 @@ export default function AccountSend({ coinId }: { coinId: string }) {
   const send = async () => {
     if (!preview || preview.expiresAt <= Date.now() || sending.current || useTransactionStore.getState().sending) return
     const mnemonic = walletService.getSessionMnemonic(), revision = walletService.getSessionRevision()
-    if (!mnemonic) return
+    if (!mnemonic) { setError(text.notSubmitted); return }
     sending.current = true; setBusy(true); useTransactionStore.setState({ sending: true })
-    const reviewed = preview; setPreview(null)
+    const reviewed = preview; setPreview(null); setError('')
     try {
       const result = await accountRequest<{ txid: string; status: string }>(coinId, 'send', { planId: reviewed.planId, confirmed: true, mnemonic })
-      if (mounted.current && revision === walletService.getSessionRevision()) setReceipt(result)
-    } catch { if (mounted.current) setError(text.pending) }
+      if (revision === walletService.getSessionRevision()) {
+        if (mounted.current) setReceipt(result)
+        void useTransactionStore.getState().loadTransactions({ page: 1, onlyCoinIds: [coinId], force: true, silent: true })
+        void useCoinStore.getState().loadCoins({ forceBalances: true })
+      }
+    } catch (error) {
+      if (mounted.current && revision === walletService.getSessionRevision()) {
+        const code = error instanceof AccountRequestError ? error.code : undefined
+        if (code === 'TRANSFER_EXPIRED') setError(text.expired)
+        else if (code === 'TRANSFER_NOT_SUBMITTED') setError(text.notSubmitted)
+        else setError(text.submissionUnverified)
+      }
+    }
     finally { sending.current = false; useTransactionStore.setState({ sending: false }); if (mounted.current) setBusy(false) }
   }
   return <Card className="mx-auto max-w-2xl" data-testid="account-send">

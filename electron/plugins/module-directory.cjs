@@ -2,6 +2,7 @@
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto')
 const { inside, protectedName } = require('./manifest.cjs')
 const sha = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+const heldLocks = new Set()
 function exists(file) { try { fs.lstatSync(file); return true } catch (error) { if (error.code === 'ENOENT') return false; throw error } }
 function folderHash(root, { ignoreBridgeLinks = path.basename(root) === '_core' } = {}) {
   const records = []
@@ -79,27 +80,45 @@ function populate(source, directory) {
 }
 async function withModuleDirectoryLock(directory, operation) {
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 })
-  const lock = path.join(directory, '.module-setup.lock'), deadline = Date.now() + 30000
+  if (fs.lstatSync(directory).isSymbolicLink()) throw Error('Module directory must not be a symbolic link')
+  const lock = path.join(fs.realpathSync(directory), '.module-setup.lock'), deadline = Date.now() + 30000
   let acquired = false
   while (!acquired) {
+    let fd
     try {
-      const fd = fs.openSync(lock, 'wx', 0o600)
-      try { fs.writeFileSync(fd, String(process.pid)) } finally { fs.closeSync(fd) }
-      acquired = true
+      fd = fs.openSync(lock, 'wx', 0o600)
     } catch (error) {
       if (error.code !== 'EEXIST') throw error
       try {
-        const pid = Number(fs.readFileSync(lock, 'utf8'))
+        const info = fs.lstatSync(lock)
+        if (!info.isFile() || info.nlink !== 1) throw Error('Invalid module directory lock')
+        const pid = info.size <= 32 ? Number(fs.readFileSync(lock, { encoding: 'utf8', flag: fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) })) : 0
+        if (pid === process.pid && !heldLocks.has(lock)) {
+          fs.unlinkSync(lock)
+          continue
+        }
         if (Number.isSafeInteger(pid) && pid > 0) {
           try { process.kill(pid, 0) } catch (check) { if (check.code === 'ESRCH') { fs.unlinkSync(lock); continue } }
-        } else if (Date.now() - fs.statSync(lock).mtimeMs > 30000) { fs.unlinkSync(lock); continue }
+        } else if (Date.now() - info.mtimeMs > 30000) { fs.unlinkSync(lock); continue }
       } catch (readError) { if (readError.code === 'ENOENT') continue; throw readError }
       if (Date.now() >= deadline) throw Error('Another wallet is updating the common module directory. Try again shortly.', { cause: error })
       await new Promise(resolve => setTimeout(resolve, 50))
+      continue
     }
+    try {
+      try { fs.writeFileSync(fd, String(process.pid)) } finally { fs.closeSync(fd) }
+    } catch (error) {
+      fs.rmSync(lock, { force: true })
+      throw error
+    }
+    heldLocks.add(lock)
+    acquired = true
   }
   try { return await operation() }
-  finally { fs.unlinkSync(lock) }
+  finally {
+    heldLocks.delete(lock)
+    fs.rmSync(lock, { force: true })
+  }
 }
 async function prepareModuleDirectory(source, directory, afterPopulate) {
   return withModuleDirectoryLock(directory, async () => {

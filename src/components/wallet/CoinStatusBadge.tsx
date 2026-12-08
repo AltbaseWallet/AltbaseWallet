@@ -1,6 +1,7 @@
 import { StatusBadge } from '../ui/StatusBadge'
 import { useT } from '../../utils/i18n'
 import type { CoinRecoveryProgress, CoinStatus } from '../../types/coin'
+import { useCoinStatusLabel } from './useCoinStatusLabel'
 
 /**
  * Coin-status badge with translated label.
@@ -25,21 +26,14 @@ export function CoinStatusBadge({
   walletScanPercent?: number
 }) {
   const t = useT()
+  const statusLabel = useCoinStatusLabel()
   const progress = recoveryProgress
   const hasBlockProgress = Boolean(progress && progress.blocksRemaining > 0)
-  const label = status === 'active'
-    ? t('coinStatusActive')
-    : status === 'recovering'
-      ? hasBlockProgress
-        ? t('coinStatusRecoveringWithBlocks', { blocks: blockCount(progress!.blocksRemaining) })
-        : t('coinStatusRecovering')
+  const label = status === 'recovering' && hasBlockProgress
+    ? t('coinStatusRecoveringWithBlocks', { blocks: blockCount(progress!.blocksRemaining) })
     : status === 'syncing' && hasBlockProgress
       ? t('coinStatusSyncingWithBlocks', { blocks: blockCount(progress!.blocksRemaining) })
-    : status === 'preparing'
-      ? t('coinStatusPreparing')
-    : status === 'maintenance'
-      ? t('coinStatusMaintenance')
-      : status
+      : statusLabel(status)
   return (
     <StatusBadge
       status={status}

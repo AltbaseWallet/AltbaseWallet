@@ -16,7 +16,8 @@ const logger = require('./logger.cjs')
 // strings below come from the project's LCW listing URLs.
 const COIN_LCW_CODE = {
   ethereum: 'ETH', bsc: 'BNB', polygon: 'POL', solana: 'SOL', tron: 'TRX',
-  nexa: 'NEXA',
+  bitcoincash: 'BCH', digibyte: 'DGB', peercoin: 'PPC', zcash: 'ZEC', mwc: 'MWC', nexa: 'NEXA', xelis: '__XEL',
+  bitcoin:       'BTC',
   bitcoin2:      'BC2',
   bitcoincashii: 'BCH2',
   firo:          'FIRO',
@@ -30,37 +31,64 @@ const COIN_LCW_CODE = {
   quai:          'QUAI',
 }
 
-// CapStash isn't on LiveCoinWatch — it trades on nonkyc.io.
-// We fetch its USDT pair directly from their public REST.
+// Direct NonKYC USDT markets also cover coins missing an aggregator quote.
 const NONKYC_PAIRS = {
   capstash: 'CAP_USDT',
   epic: 'EPIC_USDT',
   zano: 'ZANO_USDT',
+  bitcoin2: 'BC2_USDT',
+  bitcoincashii: 'BCH2_USDT',
+  kerrigan: 'KRGN_USDT',
 }
 
-// LitecoinII trades on NestEx as LC2/USDT.
+// NestEx also provides an independent Kerrigan market.
 const NESTEX_PAIRS = {
   litecoinii: 'LC2_USDT',
+  kerrigan: 'KRGN_USDT',
 }
 
-// Pearl uses SafeTrade's current API, with the independent NestEx PRL/USDT
-// market as a fallback.
+// XGR is traded against USDC on Dex-Trade. This direct market feed is the
+// primary source so a CoinGecko rate limit cannot leave a new XGR wallet
+// without a price.
+const DEXTRADE_PAIRS = {
+  xgr: 'XGRUSDC',
+}
+
+// Pearl's current SafeTrade API is hosted at safetrade.com. NestEx supplies
+// the same PRL/USDT pair if that venue is unavailable.
 const SAFETRADE_PAIRS = {
   pearl: 'prlusdt',
 }
 const SAFETRADE_NESTEX_FALLBACKS = { pearl: 'PRL_USDT' }
 
-const COINPAPRIKA_TICKERS = { neoxa: 'neox-neoxa' }
-
 const COINPAPRIKA_MARKETS = {
   pearl: { coinId: 'prl-pearl-1', exchangeId: 'safetrade', pair: 'PRL/USDT' },
+}
+
+const COINPAPRIKA_TICKERS = {
+  neoxa: 'neox-neoxa',
+  btgs: 'btgs-bitcoingold',
+  hypercoin: 'hrc-hypercoin',
+  mydogecoin: 'mydoge-mydogecoin',
 }
 
 // Public no-key CoinGecko fallback for coins that are not available through LCW.
 const COINGECKO_IDS = {
   neoxa: 'neoxa',
   ethereum: 'ethereum', bsc: 'binancecoin', polygon: 'polygon-ecosystem-token', solana: 'solana', tron: 'tron',
+  bitcoincash: 'bitcoin-cash', digibyte: 'digibyte', peercoin: 'peercoin', zcash: 'zcash', xelis: 'xelis', mwc: 'mimblewimblecoin',
+  bitcoin: 'bitcoin',
+  bitcoin2: 'bitcoinii',
+  bitcoincashii: 'bitcoin-cash-ii',
+  firo: 'zcoin',
+  junkcoin: 'junkcoin',
+  pepecoin: 'pepecoin-network',
+  raptoreum: 'raptoreum',
+  scash: 'satoshi-cash-network',
+  terracoin: 'terracoin',
+  monero: 'monero',
   quai: 'quai-network',
+  xgr: 'xgr',
   kaspa: 'kaspa',
   qubic: 'qubic-network',
   ckb: 'nervos-network',
@@ -125,7 +153,8 @@ const fetchFromNonkyc = async (pair) => {
     const r = await fetchWithTimeout(`https://nonkyc.io/api/v2/ticker/${pair}`)
     if (!r.ok) throw new Error(`nonkyc http ${r.status}`)
     const data = await r.json()
-    const price = parseFloat(data?.last_price)
+    if (data?.ticker_id !== pair) return null
+    const price = Number(data.last_price)
     return Number.isFinite(price) && price > 0 ? price : null
   } catch (err) {
     logger.warn('priceFeed.nonkycFailed', { pair, error: err.message })
@@ -144,6 +173,21 @@ const fetchFromNestex = async (pair) => {
     return Number.isFinite(price) && price > 0 ? price : null
   } catch (err) {
     logger.warn('priceFeed.nestexFailed', { pair, error: err.message })
+    return null
+  }
+}
+
+/** Fetch a USDC pair price from Dex-Trade's public ticker endpoint. */
+const fetchFromDextrade = async (pair) => {
+  try {
+    const url = `https://api.dex-trade.com/v1/public/ticker?pair=${encodeURIComponent(pair)}`
+    const r = await fetchWithTimeout(url)
+    if (!r.ok) throw new Error(`dextrade http ${r.status}`)
+    const data = await r.json()
+    const price = Number(data?.data?.last ?? data?.last)
+    return Number.isFinite(price) && price > 0 ? price : null
+  } catch (err) {
+    logger.warn('priceFeed.dextradeFailed', { pair, error: err.message })
     return null
   }
 }
@@ -272,9 +316,10 @@ const startPriceFeed = ({ primaryKey, backupKey }) => {
           await new Promise((resolve) => setTimeout(resolve, 250))
         }
       }
-      // NonKYC coins (CapStash etc.) — fetched in parallel
+      // Fill absent quotes from the exact NonKYC markets.
       await Promise.all(
         Object.entries(NONKYC_PAIRS).map(async ([coinId, pair]) => {
+          if (refreshed.has(coinId)) return
           const rate = await fetchFromNonkyc(pair)
           if (rate !== null) {
             storePrice(coinId, rate)
@@ -284,13 +329,24 @@ const startPriceFeed = ({ primaryKey, backupKey }) => {
       // NestEx coins fetched in parallel.
       await Promise.all(
         Object.entries(NESTEX_PAIRS).map(async ([coinId, pair]) => {
+          if (refreshed.has(coinId)) return
           const rate = await fetchFromNestex(pair)
           if (rate !== null) {
             storePrice(coinId, rate)
           }
         }),
       )
-      // SafeTrade, then an independent NestEx pair, then the existing market.
+      // Dex-Trade coins fetched in parallel. USDC is treated as USD-equivalent.
+      await Promise.all(
+        Object.entries(DEXTRADE_PAIRS).map(async ([coinId, pair]) => {
+          const rate = await fetchFromDextrade(pair)
+          if (rate !== null) {
+            storePrice(coinId, rate)
+          }
+        }),
+      )
+      // Current SafeTrade route, then an independent NestEx pair, then the
+      // existing CoinPaprika market fallback.
       await Promise.all(
         Object.entries(SAFETRADE_PAIRS).map(async ([coinId, pair]) => {
           let rate = await fetchFromSafetrade(pair)
@@ -305,13 +361,18 @@ const startPriceFeed = ({ primaryKey, backupKey }) => {
           }
         }),
       )
+      // CoinPaprika ticker coins fetched in parallel.
       await Promise.all(
         Object.entries(COINPAPRIKA_TICKERS).map(async ([coinId, paprikaId]) => {
           const rate = await fetchFromCoinpaprikaTicker(paprikaId)
-          if (rate !== null) storePrice(coinId, rate)
+          if (rate !== null) {
+            storePrice(coinId, rate)
+          }
         }),
       )
       // The existing CoinGecko fallback uses one request for every ID.
+      // Use the verified native NEXA pair if LCW is unavailable. The generic
+      // aggregator quote was inconsistent with both LCW and this market.
       if (!refreshed.has('nexa')) {
         try {
           const response = await fetchWithTimeout('https://api.mexc.com/api/v3/ticker/price?symbol=NEXAUSDT')
@@ -364,6 +425,7 @@ module.exports = {
   COIN_LCW_CODE,
   NONKYC_PAIRS,
   NESTEX_PAIRS,
+  DEXTRADE_PAIRS,
   SAFETRADE_PAIRS,
   COINPAPRIKA_MARKETS,
   COINPAPRIKA_TICKERS,

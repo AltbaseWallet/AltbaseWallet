@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.16
+
+- Introduce **Altbase Coin (ALTB)** as a core part of the Altbase ecosystem. The wallet keeps ALTB at the top of the portfolio and connects to the Altbase mainnet through Altbase-operated backend infrastructure. Receive, send and transaction history are available from the ALTB coin page.
+- Add ALTB SHA-256d CPU mining through the Altbase pool. Mining 0.1.19 lets users choose logical CPU threads and follow hashrate and accepted shares in the Mining dashboard.
+- Add manual in-app updates from the official GitHub release. The wallet displays progress, checks the GitHub SHA-256 digest and applies the staged update when it exits. Windows uses an MSI inside the release ZIP, Linux supports an in-place AppImage update, and writable macOS app installations use the universal ZIP.
+- Show ERC-20 contract addresses for Ethereum, Polygon and Arbitrum, BEP-20 contract addresses for BNB Smart Chain, SPL mint addresses for Solana, and TRC-20 contract addresses for Tron in the token import forms.
+- Keep the portfolio focused on supported networks. The previously delisted HRC, MYDOGE, NNN and BTGS remain outside the wallet and Mining catalogs, and the portfolio no longer shows the delisting banner.
+
 ## 0.1.13
 
 ### Delisted coins

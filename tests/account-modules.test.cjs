@@ -43,6 +43,21 @@ test('standard account paths have known public BIP-39/SLIP-10 addresses', () => 
   assert.equal(derive('solana', mnemonic()), 'HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk')
   assert.equal(derive('tron', mnemonic()), 'TUEZSdKsoDHQMeZwihtdoBiN46zxhGWYdH')
 })
+
+test('Solana submits once with the same commitment used to fetch its blockhash', async () => {
+  const {createTransport}=require('../modules/account-common/publicnode.cjs')
+  const calls=[]
+  const transport=createTransport('solana',{fetchImpl:async (_url,request)=>{
+    const body=JSON.parse(request.body)
+    calls.push(body)
+    return Response.json({jsonrpc:'2.0',id:body.id,result:'offline-test-signature'})
+  }})
+  const serialized=Buffer.alloc(64).toString('base64')
+  assert.equal(await transport.broadcast(serialized),'offline-test-signature')
+  assert.equal(calls.length,1)
+  assert.equal(calls[0].method,'sendTransaction')
+  assert.deepEqual(calls[0].params,[serialized,{encoding:'base64',preflightCommitment:'confirmed',skipPreflight:false,maxRetries:0}])
+})
 function evmMock({ chain = 1, gas = 1000000000000n, fail = false } = {}) {
   const calls = []
   return { calls, rpc: async (method, params) => {
@@ -252,6 +267,69 @@ test('account submission stops before broadcasting when its durable checkpoint c
   try {
     fs.renameSync = () => { throw Object.assign(Error('fixture disk full'), { code: 'ENOSPC' }) }
     const result = await runtime.request('send', { planId: plan.planId, confirmed: true, mnemonic: 'MOCK_ONLY' })
-    assert.match(result.error, /Nothing was submitted/); assert.equal(broadcasts, 0)
+    assert.match(result.error, /Nothing was submitted/)
+    assert.equal(result.errorCode, 'TRANSFER_NOT_SUBMITTED')
+    assert.equal(broadcasts, 0)
   } finally { fs.renameSync = original; await runtime.close() }
+})
+
+test('account history merges submission and confirmed rows by transaction ID across refresh and restart', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'altbase-account-history-'))
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }))
+  const txid = '0x' + 'ab'.repeat(32)
+  const incoming = '0x' + 'cd'.repeat(32)
+  let time = 1700000000000, broadcasts = 0, failed = false
+  const adapter = {
+    normalize: getAddress, validate: () => true, head: async () => ({ height: 100 }),
+    balance: async () => '4849979000000000000',
+    discover: async () => ({ candidates: [], complete: false }),
+    prepare: async () => ({ atomic: '250000000000000000', feeAtomic: '26250000000000', nativeRequired: '26250000000000', unsigned: {} }),
+    sign: async () => ({ txid, serialized: 'OFFLINE_HISTORY_FIXTURE' }),
+    receipt: async () => {
+      if (failed) throw Error('Read unavailable')
+      return { status: 'confirmed', blockHeight: 99, actualFee: '0.000021' }
+    },
+    recentNativeTransfers: async () => {
+      if (failed) throw Error('Read unavailable')
+      return [
+        { txid, type: 'outgoing', status: 'confirmed', amount: '0.25', at: time - 1000, blockHeight: 99, from: evmOwner, to: recipient },
+        { txid: incoming, type: 'incoming', status: 'confirmed', amount: '0.1', at: time + 1000, blockHeight: 100, from: recipient, to: evmOwner },
+      ]
+    },
+  }
+  const make = () => createAccountPlugin('ethereum', { dataDirectory: directory, adapter, now: () => time,
+    transport: { broadcast: async () => { broadcasts++; throw Error('Lost broadcast response') } } })
+  const address = evmOwner.toLowerCase(), options = { addresses: [address], includeHistory: true }
+  let runtime = make()
+  const send = async () => {
+    const plan = await runtime.request('prepareTransfer', { owner: evmOwner, to: recipient, amount: '0.25' })
+    return runtime.request('send', { planId: plan.planId, confirmed: true, mnemonic: 'MOCK_ONLY' })
+  }
+  assert.equal((await send()).status, 'unknown')
+  assert.equal((await send()).errorCode, 'TRANSFER_ALREADY_TRACKED')
+  assert.equal(broadcasts, 1)
+  const initial = await runtime.request('snapshot', options)
+  assert.equal(initial.balances[address].balance, '4849979000000000000')
+  assert.equal(initial.histories[address].partial, true)
+  assert.deepEqual(initial.histories[address].accountTransfers.map(row => row.txid), [txid])
+  await runtime.waitForIdle()
+  const confirmed = (await runtime.request('snapshot', options)).histories[address].accountTransfers
+  assert.deepEqual(confirmed.map(row => row.txid), [incoming, txid])
+  assert.equal(confirmed[1].actualFee, '0.000021')
+  assert.equal(confirmed[1].status, 'confirmed')
+  await runtime.close()
+
+  const filename=path.join(directory,fs.readdirSync(directory).find(name=>name.endsWith('.json')))
+  const previous=JSON.parse(fs.readFileSync(filename,'utf8'))
+  previous.receipts.unshift({...previous.receipts[0],txid:txid.toUpperCase(),status:'unknown',actualFee:undefined})
+  fs.writeFileSync(filename,JSON.stringify(previous))
+  failed = true
+  time += 15000
+  runtime = make()
+  try {
+    await runtime.request('snapshot', options)
+    await runtime.waitForIdle()
+    const restored = (await runtime.request('snapshot', options)).histories[address].accountTransfers
+    assert.deepEqual(restored, confirmed)
+  } finally { await runtime.close() }
 })

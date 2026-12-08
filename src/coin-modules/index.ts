@@ -1,14 +1,20 @@
 import type { CoinModule } from './types'
 import type { PluginCatalog, PluginDescriptor } from '../services/pluginService'
 import { isListedCoin } from '../utils/coinListings'
+import { altbaseCoin } from '../builtin-coins/altbase'
 
-// Populated before React starts. No coin list is compiled into this registry.
-export const coinModules: CoinModule[] = []
-const modulesById = new Map<string, CoinModule>()
+const builtInCoins = new Map([[altbaseCoin.id, altbaseCoin]])
+export const coinModules: CoinModule[] = [...builtInCoins.values()]
+const modulesById = new Map<string, CoinModule>(builtInCoins)
 const pluginsById = new Map<string, PluginDescriptor>()
 export function installPluginCatalog(catalog: PluginCatalog) {
-  const listed = { ...catalog, modules: catalog.modules.filter(item => isListedCoin(item.id) && isListedCoin(item.coin.id)) }
-  const next = listed.modules.map(item => ({ id: item.id, nativeRoute: item.nativeRoute, coin: { ...item.coin } }))
+  const listed = { ...catalog, modules: catalog.modules.filter(item =>
+    isListedCoin(item.id) && isListedCoin(item.coin.id) && !builtInCoins.has(item.id) && !builtInCoins.has(item.coin.id),
+  ) }
+  const next = [
+    ...builtInCoins.values(),
+    ...listed.modules.map(item => ({ id: item.id, nativeRoute: item.nativeRoute, coin: { ...item.coin, pinned: undefined } })),
+  ]
   coinModules.splice(0, coinModules.length, ...next)
   modulesById.clear(); pluginsById.clear()
   for (const module of next) modulesById.set(module.id, module)
@@ -25,5 +31,6 @@ export const coinModuleRegistry = {
   all: () => [...coinModules],
   descriptor: (coinId: string) => pluginsById.get(coinId),
   isPlugin: (coinId: string) => pluginsById.get(coinId)?.runtimeType === 'plugin',
+  isAwaitingNetwork: (coinId: string) => builtInCoins.get(coinId)?.coin.status === 'awaiting-network',
 }
 export type { CoinModule, NativeCoinRoute } from './types'

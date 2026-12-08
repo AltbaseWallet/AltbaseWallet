@@ -1,22 +1,28 @@
 'use strict'
 const {test}=require('node:test'),assert=require('node:assert/strict')
 const {bundle,create}=require('./bundle-helper.cjs')
-async function fixture(stored={},priceSnapshot){
+async function fixture(stored={},priceSnapshot,{coin,networkBalance,networkHeight=104,networkHeaders=networkHeight,transactions=[]}={}){
   const noop=()=>{},data=new Map([['pending-outgoing-reservations:fixture',stored]])
+  const coinId=coin?.id??'bitcoin'
+  data.set('transactions:fixture',transactions)
+  const isBitcoin=id=>id==='bitcoin'
   const api=await bundle('src/store/coinStore.ts',{
-    zustand:{create},'coin-modules':{coinModuleRegistry:{isPlugin:()=>true}},
-    'services/coinService':{coinService:{saveRuntimeCoins:async coins=>coins}},
+    zustand:{create},'coin-modules':{coinModuleRegistry:{isPlugin:id=>!isBitcoin(id),descriptor:()=>undefined}},
+    'services/coinService':{coinService:{getCoins:async()=>coin?[coin]:[],saveRuntimeCoins:async coins=>coins}},
     'services/coinApiService':{coinApiService:{getPrices:async()=>priceSnapshot},atomicAmountToBigInt:v=>BigInt(v??0),networkToStatus:()=> 'active'},
     'services/localWalletSnapshot':{isLocalWalletCoin:()=>false},
     'services/privacyWalletService':{privacyWalletService:{onNativeReadinessChange:noop,onNativeRuntimeSnapshot:noop}},'services/privacyBirthService':{privacyBirthService:{}},
     'services/storageService':{storageService:{get:(k,f)=>data.get(k)??f,set:(k,v)=>data.set(k,v)}},
-    'services/walletService':{walletService:{getWalletStorageScope:()=> 'fixture',getSessionRevision:()=>0}},
-    'services/walletSnapshotService':{walletSnapshotService:{}},
-    'store/transactionStore':{useTransactionStore:{getState:()=>({})}},
+    'services/walletService':{walletService:{getWalletStorageScope:()=> 'fixture',getSessionRevision:()=>0,getSessionMnemonic:()=>undefined}},
+    'services/walletSnapshotService':{walletSnapshotService:{fetchBalancesChunked:async()=>({
+      items:[{coin:coinId,addresses:['funded']}],
+      snapshot:{coins:{[coinId]:{network:{blocks:networkHeight,headers:networkHeaders},balances:{funded:{balance:networkBalance,balance_spendable:networkBalance}},histories:{}}}},
+    })}},
+    'store/transactionStore':{useTransactionStore:{getState:()=>({transactions})}},
     'wallet-engines/registry':{walletEngineRegistry:{}},
     'utils/quaiDebugLog':{coinDebugLog:noop,quaiDebugLog:noop,quaiDebugLogError:noop},
     'utils/walletAddressOwnership':{isWalletAddressVariant:async()=>false},
-    'utils/privacyCoins':{isPrivacyCoin:()=>false},'utils/accountCoins':{isAccountCoin:()=>true},'utils/utxoCoins':{isUtxoCoin:()=>false},
+    'utils/privacyCoins':{isPrivacyCoin:()=>false},'utils/accountCoins':{isAccountCoin:c=>!isBitcoin(c?.id)},'utils/utxoCoins':{isUtxoCoin:c=>isBitcoin(c?.id)},
   })
   return api.useCoinStore
 }
@@ -46,4 +52,46 @@ test('quote refresh revalues a plugin-only wallet while balance scans remain bus
   const coin=store.getState().coins[0]
   assert.equal(coin.balance,'3');assert.equal(coin.spendableBalance,'2');assert.equal(coin.fiatValue,6)
   assert.equal(store.getState().refreshing,true)
+})
+
+test('Bitcoin reconciliation never counts the funding input or an older credit again',async()=>{
+  const time=Date.now()-2000
+  const funding='a1'.repeat(32)
+  const outgoing={...transaction('bitcoin','b1'.repeat(32)),amount:'0.25',fee:'0.00001',
+    createdAt:new Date(time).toISOString(),balanceBefore:'50',expectedBalanceAfter:'49.74999',
+    spentOutpoints:[{txid:funding.toUpperCase(),vout:0,satoshis:4_000_000_000}]}
+  const incoming=(txHash,amount,offset)=>({coinId:'bitcoin',txHash,amount,type:'incoming',status:'confirmed',
+    confirmations:1,createdAt:new Date(time+offset).toISOString()})
+  const transactions=[outgoing,incoming(funding,'40',1000),incoming('c1'.repeat(32),'10',-1000),
+    incoming('d1'.repeat(32),'0.1',2000)]
+  const coin={id:'bitcoin',address:'funded',balance:'49.74999',spendableBalance:'49.74999',status:'active',enabled:true,satsPerCoin:1e8}
+  const store=await fixture({},undefined,{coin,networkBalance:4_984_999_000,transactions})
+  await store.getState().loadCoins({forceBalances:true,onlyCoinIds:['bitcoin'],skipHistoryRefresh:true,skipIncomingHistoryFetch:true})
+  assert.equal(store.getState().coins[0].balance,'49.84999')
+  assert.equal(store.getState().coins[0].spendableBalance,'49.84999')
+})
+
+test('a current balance preserves new credits when the outgoing reservation is already confirmed', async () => {
+  const outgoing = { ...transaction('bitcoin', 'e1'.repeat(32)), amount:'0.25', fee:'0.00001',
+    status:'confirmed', blockHeight:104, confirmations:1, balanceBefore:'50', expectedBalanceAfter:'49.74999' }
+  const coin = { id:'bitcoin', address:'funded', balance:'55', spendableBalance:'55',
+    status:'active', enabled:true, satsPerCoin:1e8 }
+  for (const [networkHeight,expected] of [[103,'54.74999'], [104,'55']]) {
+    const store = await fixture({}, undefined, { coin, networkBalance:5_500_000_000, networkHeight, transactions:[outgoing] })
+    await store.getState().loadCoins({ forceBalances:true, onlyCoinIds:['bitcoin'], skipHistoryRefresh:true,
+      skipIncomingHistoryFetch:true })
+    assert.equal(store.getState().coins[0].balance,expected)
+    assert.equal(store.getState().coins[0].spendableBalance,expected)
+  }
+})
+
+test('a current account balance is visible before its indexed history arrives',async()=>{
+  const coin={id:'xgr',address:'funded',walletEngine:'xgr-account',balance:'0',spendableBalance:'0',
+    status:'active',enabled:true,satsPerCoin:1e8}
+  for(const [networkHeaders,expected] of [[104,'100'],[105,'0']]) {
+    const store=await fixture({},undefined,{coin,networkBalance:'10000000000',networkHeaders})
+    await store.getState().loadCoins({forceBalances:true,onlyCoinIds:['xgr'],skipHistoryRefresh:true,skipIncomingHistoryFetch:true})
+    assert.equal(store.getState().coins[0].balance,expected)
+    assert.equal(store.getState().coins[0].spendableBalance,expected)
+  }
 })

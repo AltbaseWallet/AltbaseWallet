@@ -25,6 +25,7 @@ import type { Coin } from '../types/coin'
 import type { SendPayload, Transaction } from '../types/transaction'
 import { coinDebugLog, quaiDebugLog, quaiDebugLogError } from '../utils/quaiDebugLog'
 import { privacyStatusAfterConfirmations } from '../utils/privacyTransactionStatus'
+import { isZanoForeignAssetTransfer, nativePrivacySubtransfers, type PrivacySubtransfers } from '../utils/privacySubtransfers'
 import { normalizeQubicTransaction } from '../utils/qubicTransactionStatus'
 import { isWalletAddressVariant } from '../utils/walletAddressOwnership'
 import { walletEngineRegistry } from '../wallet-engines/registry'
@@ -32,12 +33,15 @@ import { fromBaseUnits, toBaseUnits } from '../utils/decimalAmount'
 import { pluginReadiness } from '../services/pluginReadiness'
 import { shouldRefreshUtxoBalanceBeforeHistoryCommit } from '../utils/utxoBalanceSyncProfile'
 import { BroadcastError } from '../utils/broadcastOutcome'
+import { coinModuleRegistry } from '../coin-modules'
 import { canUseUnreservedUtxos } from '../utils/utxoReservations'
+import altbaseNetwork from '../../ops/backend/altbaseNetwork.json'
 
 type SendWithMnemonic = SendPayload & { mnemonic: string }
 
 const usesDedicatedWalletEngine = (coin: Coin) =>
   coin.walletEngine === 'plugin'
+  || coin.walletEngine === 'altbase-account'
   || coin.walletEngine === 'xgr-account'
   || coin.walletEngine === 'qubic-account'
   || coin.walletEngine === 'kaspa-utxo'
@@ -187,13 +191,40 @@ type ReservedOutgoing = {
   createdAt: string
 }
 
-const readRawStoredTransactions = () =>
-  storageService.get<Transaction[]>(scopedKey(TRANSACTIONS_KEY), [])
+const migrateAltbaseHistory = () => {
+  const identityKey = scopedKey('altbase-history-genesis')
+  const previous = storageService.get<string | null>(identityKey, null)
+  if (previous === altbaseNetwork.genesisHash) return
+  const historyKey = scopedKey(TRANSACTIONS_KEY)
+  const reservationKey = scopedKey(RESERVED_OUTGOING_KEY)
+  const history = storageService.get<Transaction[]>(historyKey, [])
+  const reservations = Object.entries(storageService.get<Record<string, ReservedOutgoing>>(reservationKey, {}))
+  const obsoleteTransactions = history.filter(transaction => transaction.coinId === 'altbase')
+  const obsoleteReservations = reservations.filter(([, reservation]) => reservation.coinId === 'altbase')
+  if (!obsoleteTransactions.length && !obsoleteReservations.length) {
+    storageService.set(identityKey, altbaseNetwork.genesisHash)
+    return
+  }
+  storageService.setMany({
+    [scopedKey(`altbase-history-archive:${previous ?? 'before-genesis-upgrade'}`)]: {
+      transactions: obsoleteTransactions, reservations: Object.fromEntries(obsoleteReservations),
+    },
+    [historyKey]: history.filter(transaction => transaction.coinId !== 'altbase'),
+    [reservationKey]: Object.fromEntries(reservations.filter(([, reservation]) => reservation.coinId !== 'altbase')),
+    [identityKey]: altbaseNetwork.genesisHash,
+  })
+}
+
+const readRawStoredTransactions = () => {
+  migrateAltbaseHistory()
+  return storageService.get<Transaction[]>(scopedKey(TRANSACTIONS_KEY), [])
+}
 
 const saveStoredTransactions = (transactions: Transaction[]) =>
   storageService.set(scopedKey(TRANSACTIONS_KEY), transactions)
 
 const readReservedOutgoing = () => {
+  migrateAltbaseHistory()
   const raw = storageService.get<Record<string, ReservedOutgoing>>(scopedKey(RESERVED_OUTGOING_KEY), {})
   const now = Date.now()
   const pruned = Object.fromEntries(Object.entries(raw).filter(([, reservation]) => {
@@ -243,14 +274,27 @@ const mempoolPendingToTransaction = (
   confirmations: 0,
 })
 
-const privacyAmount = (raw: unknown, satsPerCoin: number) => {
-  const tx = raw as { subtransfers?: Array<{ asset_id?: string; amount?: number | string; is_income?: boolean }> }
-  const native = tx.subtransfers?.find((item) => item && item.amount !== undefined)
-  const amount = atomicAmountToBigInt(native?.amount)
-  return {
-    amount: fromBaseUnits(amount, decimalsForSatsPerCoin(satsPerCoin)),
-    incoming: native?.is_income === true,
+const privacyAmount = (coinId: string, tx: PrivacySubtransfers & { fee?: string | number }, satsPerCoin: number) => {
+  const decimals = decimalsForSatsPerCoin(satsPerCoin)
+  if (coinId !== 'zano') {
+    const native = tx.subtransfers?.find(item => item && item.amount !== undefined)
+    return { amount: fromBaseUnits(atomicAmountToBigInt(native?.amount), decimals), incoming: native?.is_income === true }
   }
+  const native = nativePrivacySubtransfers(tx).filter(item => item.amount !== undefined)
+  if (!native.length) return null
+  const net = native.reduce((sum, item) => {
+    const amount = atomicAmountToBigInt(item.amount)
+    return item.is_income ? sum + amount : sum - amount
+  }, 0n)
+  if (net >= 0n) return { amount: fromBaseUnits(net, decimals), incoming: net > 0n }
+
+  // Zano's grouped RPC reports the full balance change. Show the amount paid
+  // to recipients separately from the fee that the history already displays.
+  const grouped = Array.isArray(tx.subtransfers_by_pid) && tx.subtransfers_by_pid.length > 0
+  const fee = grouped ? atomicAmountToBigInt(tx.fee) : 0n
+  const gross = -net
+  const transferred = fee > 0n ? (fee < gross ? gross - fee : 0n) : gross
+  return { amount: fromBaseUnits(transferred, decimals), incoming: false }
 }
 
 const privacyNumeric = (...values: unknown[]) => {
@@ -378,8 +422,7 @@ const privacyTransferToTransaction = (
     fee?: number | string
     spent?: boolean
     remote_addresses?: string[]
-    subtransfers?: Array<{ amount?: number | string; is_income?: boolean }>
-  }
+  } & PrivacySubtransfers
   const normalizedHash = tx?.txid ?? tx?.tx_hash ?? tx?.id
   if (normalizedHash && tx.amount !== undefined && (tx.type || tx.direction)) {
     const direction = tx.direction ?? tx.type
@@ -426,7 +469,8 @@ const privacyTransferToTransaction = (
     }
   }
   if (!tx?.tx_hash) return null
-  const native = privacyAmount(raw, satsPerCoin)
+  const native = privacyAmount(coinId, tx, satsPerCoin)
+  if (!native) return null
   const remote = Array.isArray(tx.remote_addresses) ? tx.remote_addresses[0] : undefined
   const height = Math.floor(privacyNumeric(tx.height, tx.blockHeight, tx.block_height))
   const tipHeight = Math.floor(privacyNumeric(options.tipHeight, tx.tipHeight, tx.tip_height))
@@ -487,10 +531,12 @@ const saveMergedNotifiedTxHashes = (hashes: Set<string>) => {
 const txSignature = (transactions: Transaction[]) =>
   transactions
     .map((tx) => [
-      normalizedTxHash(tx.txHash),
+      normalizedTxHash(tx.txHash, tx.coinId),
       tx.coinId,
       tx.type,
       tx.amount,
+      tx.asset ?? '',
+      tx.assetSymbol ?? '',
       tx.fee ?? '',
       tx.status,
       tx.confirmations ?? 0,
@@ -733,7 +779,7 @@ const isDroppedLocalPending = (tx: Transaction, coin: Awaited<ReturnType<typeof 
   // sender history can omit a valid transaction long after the recipient has
   // already seen it. Keep the honest pending state until authoritative remote
   // history reconciles it as pending or confirmed.
-  if (hasLocalBroadcastEvidence(tx)) return false
+  if (hasLocalBroadcastEvidence(tx) || coinModuleRegistry.descriptor(tx.coinId)?.capabilities.includes('assets')) return false
   const createdAtMs = Date.parse(tx.createdAt)
   if (!Number.isFinite(createdAtMs)) return true
   const graceMs = tx.broadcastUncertain || walletEngineRegistry.isAccount(coin) || walletEngineRegistry.isPrivacy(coin)
@@ -1055,7 +1101,10 @@ export const useTransactionStore = create<TransactionStore>((set, get) => ({
           page === 1
           && addresses.length > 0
           && historyAddresses.length > 0
-          && historyAddresses.every((address) => Boolean(coinSnapshot.histories?.[address]))
+          && historyAddresses.every((address) => {
+            const history = coinSnapshot.histories?.[address]
+            return Boolean(history && !history.partial)
+          })
           && addresses.some((address) => historyHasRows(coinSnapshot.histories?.[address]))
         ) {
           historyVerifiedCoins.add(item.coin)
@@ -1616,9 +1665,23 @@ export const useTransactionStore = create<TransactionStore>((set, get) => ({
     const incomingKeys = new Set(incoming.map((tx) => txKey(tx)))
     const prevState = get()
     const prevTransactions = prevState.transactions.length > 0 ? prevState.transactions : readStoredTransactions()
+    const zanoForeignAssetHashes = new Set<string>()
+    if (coinId === 'zano') {
+      for (const raw of rawTransactions) {
+        const tx = raw as { tx_hash?: unknown; height?: number } & PrivacySubtransfers
+        if (typeof tx?.tx_hash === 'string' && /^[a-f\d]{64}$/i.test(tx.tx_hash)
+          && Number(tx.height) > 0 && isZanoForeignAssetTransfer(tx)) {
+          zanoForeignAssetHashes.add(normalizedTransactionHash(tx.tx_hash, coinId))
+        }
+      }
+    }
+    const prevNativeTransactions = zanoForeignAssetHashes.size
+      ? prevTransactions.filter(tx => tx.coinId !== 'zano' || tx.balanceBefore !== undefined
+        || !zanoForeignAssetHashes.has(normalizedTransactionHash(tx.txHash, coinId)))
+      : prevTransactions
     const previousPendingReconciliation = coinId === 'zano'
-      ? await reconcileZanoPendingOutgoing(prevTransactions, incomingKeys, tipHeight)
-      : { transactions: prevTransactions, checkedCount: 0, updatedCount: 0, confirmedCount: 0 }
+      ? await reconcileZanoPendingOutgoing(prevNativeTransactions, incomingKeys, tipHeight)
+      : { transactions: prevNativeTransactions, checkedCount: 0, updatedCount: 0, confirmedCount: 0 }
     const zanoPendingReconciliation = {
       transactions: previousPendingReconciliation.transactions,
       checkedCount: incomingPendingReconciliation.checkedCount + previousPendingReconciliation.checkedCount,
@@ -1647,7 +1710,8 @@ export const useTransactionStore = create<TransactionStore>((set, get) => ({
         mapped: incoming.slice(0, 20).map(summarizeTxForDebug),
       })
     }
-    if (incoming.length === 0 && zanoPendingReconciliation.updatedCount === 0) return
+    if (incoming.length === 0 && zanoPendingReconciliation.updatedCount === 0
+      && prevNativeTransactions.length === prevTransactions.length) return
 
     const coins = await coinService.getCoins()
     if (!stillSameWallet(options.expectedScope, options.expectedMnemonic)) return
@@ -1692,7 +1756,7 @@ export const useTransactionStore = create<TransactionStore>((set, get) => ({
     const reconciled = incoming.map((tx) => {
       const prev = prevByHash.get(txKey(tx))
       if (!prev) return tx
-      const trustLocalOutgoing = prev.type === 'outgoing'
+      const trustLocalOutgoing = prev.type === 'outgoing' && (coinId !== 'zano' || prev.balanceBefore !== undefined)
       return {
         ...tx,
         type: trustLocalOutgoing ? 'outgoing' : tx.type,
@@ -1934,6 +1998,7 @@ export const useTransactionStore = create<TransactionStore>((set, get) => ({
     // Privacy engines enforce spendability themselves. Keep only the short
     // local propagation guard so stale cached history cannot lock the wallet.
     const lockCoin = await coinService.getCoinById(payload.coinId)
+    if (lockCoin?.status === 'awaiting-network') throw new Error('Coin is awaiting network launch')
     if (get().transactions.some((tx) =>
       tx.coinId === payload.coinId && pendingOutgoingBlocksSend(tx, lockCoin ?? undefined)
     )) {
@@ -2345,7 +2410,7 @@ export const useTransactionStore = create<TransactionStore>((set, get) => ({
       if (coinMeta && usesDedicatedWalletEngine(coinMeta)) {
         const fromAddress = walletService.getWalletAddresses()[coinId]
         if (!fromAddress) throw new Error(`Address for ${coinId} not derived yet - reopen the wallet`)
-        const internal = ['xgr-account', 'qubic-account'].includes(coinMeta.walletEngine ?? '')
+        const internal = ['altbase-account', 'xgr-account', 'qubic-account'].includes(coinMeta.walletEngine ?? '')
           ? fromAddress.trim().toLowerCase() === to.trim().toLowerCase()
           : fromAddress.trim() === to.trim()
         let checkpoint: Transaction | null = null
@@ -2374,7 +2439,7 @@ export const useTransactionStore = create<TransactionStore>((set, get) => ({
               maxFeeCoin: payload.maxFee,
               sendMax: payload.sendMax,
               memo: payload.comment,
-              ...(['qubic-account', 'xgr-account', 'ckb-cell', 'zcash-utxo', 'nexa-utxo', 'xelis-local'].includes(coinMeta.walletEngine ?? '') ? { onPrepared } : {}),
+              ...(['altbase-account', 'qubic-account', 'xgr-account', 'ckb-cell', 'zcash-utxo', 'nexa-utxo', 'xelis-local', 'mwc-local'].includes(coinMeta.walletEngine ?? '') ? { onPrepared } : {}),
             })
           } catch (error) {
             assertCurrentSendWallet()

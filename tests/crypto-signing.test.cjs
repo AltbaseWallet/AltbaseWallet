@@ -202,6 +202,7 @@ test('actual Zcash and Nexa runtime sign calls are offline and do not invoke ell
       utxos: [{ txid: '11'.repeat(32), outputIndex: 0, satoshis: 1000000, script: hex(script) }] }
     const result = z.sign(zp)
     const tx = u.bitgo.createTransactionFromHex(result.hex, u.networks.zcash)
+    assert.equal(tx.consensusBranchId, 0x37a5165b)
     const [signature, pubkey] = u.script.decompile(tx.ins[0].script)
     const raw = u.script.signature.decode(signature).signature
     const message = require('../modules/zcash/runtime/zip244.cjs').signatureDigest(tx, 0, [{ value: 1000000n, script }])
@@ -213,12 +214,42 @@ test('actual Zcash and Nexa runtime sign calls are offline and do not invoke ell
       utxos: [{ outpoint: '00'.repeat(32), satoshis: 100000, script: n.ScriptFactory.buildOutFromAddress(n.Address.fromString(address)).toHex() }] }
     const ns = nexa.sign(np)
     assert.match(ns.hex, /^[0-9a-f]+$/)
-    assert.equal(require('../electron/coin-sdks/nexa.cjs').sign(np).hex, ns.hex, 'bundled Nexa output')
-    assert.equal(bundleWithEcdsaDisabled('nexa').sign(np).hex, ns.hex, 'bundled Nexa elliptic reachability')
+    const nexaBundle = require.resolve('../electron/coin-sdks/nexa.cjs')
+    assert.doesNotMatch(fs.readFileSync(nexaBundle, 'utf8'), /node_modules\/elliptic\/|EC\.prototype\.sign\s*=/, 'Nexa bundle omits elliptic')
+    assert.equal(require(nexaBundle).sign(np).hex, ns.hex, 'bundled Nexa output')
     assert.equal(bitgoCalls, 1, 'one BitGo Noble ECDSA call')
     assert.equal(nexaCalls, 1, 'one Nexa Schnorr call')
   } finally { u.ecc.sign = bitgoSign; n.Schnorr.sign = nexaSign }
 }))
+
+test('Zcash selects the branch for the next block at NU7 activation', () => {
+  const { entropyToMnemonic } = require('@scure/bip39')
+  const { wordlist } = require('@scure/bip39/wordlists/english')
+  const { signatureDigest } = require('../modules/zcash/runtime/zip244.cjs')
+  const runtime = require('../modules/zcash/runtime/index.cjs')
+  const bundledRuntime = require('../electron/coin-sdks/zcash.cjs')
+  const mnemonic = entropyToMnemonic(new Uint8Array(16), wordlist)
+  const address = runtime.derive({ mnemonic }).address
+  const script = u.address.toOutputScript(address, u.networks.zcash)
+  const input = { txid: '23'.repeat(32), outputIndex: 0, satoshis: 1000000, script: hex(script) }
+
+  for (const [height,branch,expiry] of [
+    [3543403, 0x37a5165b, 3543404],
+    [3543404, 0x77190ad9, 3543424],
+    [3543500, 0x77190ad9, 3543520],
+  ]) {
+    const request = { mnemonic, fromAddress: address, toAddress: address, amountCoin: '0.001', height,
+      utxos: [input] }
+    const result = runtime.sign(request)
+    const transaction = u.bitgo.createTransactionFromHex(result.hex, u.networks.zcash)
+    assert.equal(transaction.consensusBranchId, branch)
+    assert.equal(transaction.expiryHeight, expiry)
+    const [signature, publicKey] = u.script.decompile(transaction.ins[0].script)
+    const digest = signatureDigest(transaction, 0, [{ value: 1000000n, script }])
+    assert.equal(secp256k1.verify(u.script.signature.decode(signature).signature, digest, publicKey), true)
+    assert.equal(bundledRuntime.sign(request).hex, result.hex)
+  }
+})
 
 test('CKB signOnlyTransaction signs a synthetic cached cell with elliptic ECDSA disabled', async () => withoutEllipticSign(async () => {
   const client = new c.ClientPublicMainnet({ url: 'http://127.0.0.1:1', fallbacks: [] })

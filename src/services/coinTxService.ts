@@ -16,10 +16,13 @@ import { isAlreadyAcceptedBroadcastError, isDeterministicBroadcastRejection } fr
 /* ───── amount / utxo helpers ───── */
 
 const FALLBACK_FEE_RATE_PER_KB = 0.00001
+// Peercoin enforces 0.01 PPC per 1,000 serialized bytes in consensus,
+// independently of the relay rate reported by the node.
+const PEERCOIN_MIN_FEE_RATE_PER_KB = 0.01
 const FAST_FEE_TIMEOUT_MS = 2_500
 const INTERACTIVE_FEE_TIMEOUT_MS = 30_000
 const COIN_FALLBACK_FEE_RATE_PER_KB: Record<string, number> = {
-  peercoin: 0.01,
+  peercoin: PEERCOIN_MIN_FEE_RATE_PER_KB,
   neoxa: 0.01,
   pepecoin: 0.001,
 }
@@ -139,6 +142,9 @@ const getFeeRateInfo = async (coinId: string, options: { force?: boolean } = {})
     // (Terracoin currently requires 0.0001/kB), and a deterministic rejection
     // after signing is worse than waiting for the fresh fee response.
     if (options.force) throw error
+  }
+  if (coinId === 'peercoin') {
+    relayFee = Math.max(relayFee ?? 0, PEERCOIN_MIN_FEE_RATE_PER_KB)
   }
   return { coin: coinId, feerate: Math.max(rate, relayFee ?? 0), relayFee }
 }

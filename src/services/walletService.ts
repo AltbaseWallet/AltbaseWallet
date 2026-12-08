@@ -1,6 +1,8 @@
 import { pluginReadiness } from './pluginReadiness'
 import { normalizeSeedPhrase } from '../utils/validateSeedPhrase'
 import { allCoins } from './coinService'
+import { coinModuleRegistry } from '../coin-modules'
+import { ALTBASE_COIN_ID } from '../builtin-coins/altbase'
 import { nativeCoreService, type NativeWalletSecretOptions } from './nativeCoreService'
 import { privacyWalletService, type PrivacyCoin } from './privacyWalletService'
 import { privacyBirthService } from './privacyBirthService'
@@ -9,6 +11,7 @@ import { getWalletStorageScope, walletFingerprintFromMnemonic } from './walletSc
 import { buildWalletLoadProgress, type WalletLoadProgressHandler } from '../types/walletLoadProgress'
 import { walletEngineRegistry } from '../wallet-engines/registry'
 import { coinDebugLog, coinDebugLogError } from '../utils/quaiDebugLog'
+import { isAltbaseAccountAddress } from '../utils/altbaseAddress'
 
 const WALLET_KEY = 'wallet-meta'
 const WALLET_ADDRESSES_KEY = 'wallet-addresses'
@@ -19,6 +22,7 @@ const pendingPublicAddressRequests = new Map<string, Promise<string | undefined>
 const STANDARD_ADDRESS_DERIVATION_TIMEOUT_MS = 20_000
 const STANDARD_ADDRESS_RETRY_DELAY_MS = 5_000
 const ALWAYS_REDERIVE_STANDARD_COIN_IDS = new Set([
+  ALTBASE_COIN_ID,
   'xelis',
   'mwc',
   'bitcoin',
@@ -107,7 +111,7 @@ const deriveStandardCoinAddresses = async (
   previous: WalletAddresses = {},
 ): Promise<WalletAddresses> => {
   const coinsToDerive = allCoins().filter((coin) =>
-    walletEngineRegistry.kindOf(coin) !== 'privacy'
+    coin.status !== 'awaiting-network' && walletEngineRegistry.kindOf(coin) !== 'privacy'
       && (!previous[coin.id] || coin.walletEngine === 'plugin' || ALWAYS_REDERIVE_STANDARD_COIN_IDS.has(coin.id)),
   )
   if (coinsToDerive.length === 0) return {}
@@ -297,8 +301,9 @@ const getMnemonic = async (password: string) => {
 
 const ensurePublicAddress = async (coinId: string, force = false): Promise<string | undefined> => {
   const normalizedCoinId = coinId.trim().toLowerCase()
+  if (coinModuleRegistry.isAwaitingNetwork(normalizedCoinId)) return undefined
   const existing = storageService.get<WalletAddresses>(WALLET_ADDRESSES_KEY, {})[normalizedCoinId]
-  if (existing && !force) return existing
+  if (existing && !force && (normalizedCoinId !== ALTBASE_COIN_ID || isAltbaseAccountAddress(existing))) return existing
 
   const pending = pendingPublicAddressRequests.get(normalizedCoinId)
   if (pending) return pending
@@ -511,13 +516,13 @@ export const walletService = {
    * use WIF, so this returns their native recovery seed instead.
    */
   async getPrivateKey(coinId: string, password: string) {
-    const revision = walletSessionRevision
-    const mnemonic = await getMnemonic(password)
-    assertCurrentSession(revision)
     const coin = allCoins().find((item) => item.id === coinId)
     if (!coin) throw new Error(`coin-not-supported:${coinId}`)
     const exportSecret = walletEngineRegistry.get(coin).exportSecret
     if (!exportSecret) throw new Error(`coin-not-supported:${coinId}`)
+    const revision = walletSessionRevision
+    const mnemonic = await getMnemonic(password)
+    assertCurrentSession(revision)
     const secret = await exportSecret(coin, mnemonic)
     assertCurrentSession(revision)
     if (coin.walletEngine === 'zano-light' || coin.walletEngine === 'epic-light' || coin.walletEngine === 'monero-light') {
@@ -568,7 +573,10 @@ export const walletService = {
   },
 
   getWalletAddresses() {
-    return storageService.get<WalletAddresses>(WALLET_ADDRESSES_KEY, {})
+    const addresses = storageService.get<WalletAddresses>(WALLET_ADDRESSES_KEY, {})
+    return Object.fromEntries(Object.entries(addresses).filter(([id, address]) =>
+      !coinModuleRegistry.isAwaitingNetwork(id) && (id !== ALTBASE_COIN_ID || isAltbaseAccountAddress(address ?? '')),
+    ))
   },
 
   ensurePublicAddress,

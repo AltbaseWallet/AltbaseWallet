@@ -37,7 +37,7 @@ export const quaiEngine: WalletEngine = {
     return quaiWalletService.estimateMaxSend(coin.id, address, feeCoin, toAddress)
   },
 
-  async send({ coin, mnemonic, fromAddress, toAddress, amountCoin, feeCoin, maxFeeCoin, sendMax }) {
+  async send({ coin, mnemonic, fromAddress, toAddress, amountCoin, feeCoin, maxFeeCoin, sendMax, onPrepared }) {
     if (!fromAddress) throw new Error(`Address for ${coin.id} not derived yet - reopen the wallet`)
     return quaiWalletService.send({
       coinId: coin.id,
@@ -48,6 +48,7 @@ export const quaiEngine: WalletEngine = {
       feeCoin,
       maxFeeCoin,
       sendMax,
+      onPrepared,
     })
   },
 

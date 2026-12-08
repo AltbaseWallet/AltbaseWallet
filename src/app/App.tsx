@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react'
 import { Providers } from './providers'
 import { AppRouter } from './router'
 import { GlobalToast } from '../components/wallet/GlobalToast'
-import { AppUpdateNotice } from '../components/wallet/AppUpdateNotice'
 import { AutoModuleUpdates } from '../components/wallet/AutoModuleUpdates'
 import { useAuthStore } from '../store/authStore'
 import { useCoinStore } from '../store/coinStore'
@@ -210,7 +209,6 @@ export default function App() {
         <AutoRefresh />
         <AutoModuleUpdates />
         <GlobalToast />
-        <AppUpdateNotice />
         <AppRouter />
       </HashRouter>
     </Providers>

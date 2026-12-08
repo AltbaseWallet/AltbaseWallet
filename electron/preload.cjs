@@ -26,6 +26,15 @@ contextBridge.exposeInMainWorld('altbaseWallet', {
     openDirectory: () => ipcRenderer.invoke('plugins:open-directory'),
   },
   openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
+  appUpdate: {
+    status: () => ipcRenderer.invoke('app:update', { action: 'status' }),
+    download: version => ipcRenderer.invoke('app:update', { action: 'download', version }),
+    onStatus: callback => {
+      const listener = (_, status) => callback(status)
+      ipcRenderer.on('app:update-status', listener)
+      return () => ipcRenderer.removeListener('app:update-status', listener)
+    },
+  },
   notify: (payload) => ipcRenderer.invoke('app:notify', payload),
   debugLog: (payload) => ipcRenderer.invoke('app:debug-log', payload),
   coinSdk: (request) => ipcRenderer.invoke('coin-sdk:request', request),

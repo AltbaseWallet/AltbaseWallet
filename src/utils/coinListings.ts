@@ -1,5 +1,4 @@
-// Delisting affects this frontend only. Keep module files, cached balances and
-// backend routes available to older wallet versions.
+// Keep retired coins out of the active catalog without discarding local wallet data.
 const delistedCoinIds = new Set(['hypercoin', 'mydogecoin', 'nonsense', 'btgs'])
 
 export const isListedCoin = (coinId: string): boolean => !delistedCoinIds.has(coinId)

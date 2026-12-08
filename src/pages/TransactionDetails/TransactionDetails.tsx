@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Copy } from 'lucide-react'
-import { useLocation, useParams } from 'react-router-dom'
+import { useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { StatusBadge } from '../../components/ui/StatusBadge'
@@ -10,20 +10,21 @@ import { useTransactionStore } from '../../store/transactionStore'
 import type { Transaction } from '../../types/transaction'
 import { copyToClipboard } from '../../utils/clipboard'
 import { useT } from '../../utils/i18n'
+import { matchesTransactionRoute } from '../../utils/transactionRoute'
 
 export default function TransactionDetails() {
   const t = useT()
   const { txId } = useParams()
+  const [query] = useSearchParams()
+  const coinId = query.get('coin')
   const location = useLocation()
   const { coins, loadCoins } = useCoinStore()
   const { transactions, loadTransactions, loading } = useTransactionStore()
   const routeTransaction = (location.state as { transaction?: Transaction } | null)?.transaction
-  const [localTransaction] = useState<Transaction | null>(
-    routeTransaction && (routeTransaction.txHash === txId || routeTransaction.id === txId) ? routeTransaction : null,
-  )
+  const localTransaction = routeTransaction && matchesTransactionRoute(routeTransaction, txId, coinId) ? routeTransaction : null
   const [toast, setToast] = useState<string | null>(null)
   // Match by txHash (preferred — stable blockchain identifier) or by id (legacy/local entries)
-  const storedTx = transactions.find((item) => item.txHash === txId || item.id === txId)
+  const storedTx = transactions.find((item) => matchesTransactionRoute(item, txId, coinId))
   const tx = storedTx ?? localTransaction
   const coin = coins.find((item) => item.id === tx?.coinId)
 
@@ -61,7 +62,7 @@ export default function TransactionDetails() {
           [t('txHash'), tx.txHash],
           [t('txFrom'), tx.from ?? '—'],
           [t('txTo'), tx.to ?? '—'],
-          [t('txAmount'), `${tx.amount} ${coin?.ticker ?? ''}`],
+          [t('txAmount'), `${tx.amount} ${tx.asset ? tx.assetSymbol ?? tx.asset : coin?.ticker ?? ''}`],
           [t('txFee'), tx.fee ? `${tx.fee} ${coin?.ticker ?? ''}` : '—'],
           [t('txDate'), new Date(tx.createdAt).toLocaleString()],
           ...(tx.blockHeight ? [['block height', String(tx.blockHeight)]] : []),

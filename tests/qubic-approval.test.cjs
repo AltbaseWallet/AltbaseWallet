@@ -11,7 +11,6 @@ async function fixture(balance, tick = 42) {
       async createTransaction() { signatures++; return new Uint8Array(144).fill(1) }
       async getHumanReadableBytes() { return 'c'.repeat(60) }
     } },
-    '@qubic-lib/qubic-ts-library/dist/crypto': { default: Promise.resolve({ K12: (_input, output) => output.fill(1) }) },
     'services/coinApiService': { coinApiService: {
       getBalance: async () => ({ balance, balance_spendable: balance }),
       getAccountTxContext: async () => ({ targetTick: tick }),

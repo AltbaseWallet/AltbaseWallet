@@ -685,6 +685,9 @@ class MiningModuleManager {
     this.upstreamUpdateCache = null
     this.moduleUpdateCache = null
     this.runtimePromise = null
+    this.packageChanging = false
+    this.altbaseCpu = null
+    this.altbaseCpuRevision = 0
     this.bundledRuntimePromise = null
     this.frontendPackagePromise = null
     this.minerVerificationCache = new Map()
@@ -821,7 +824,7 @@ class MiningModuleManager {
       signatureRequired: false,
       updateRepository: await this.updateRepository(installedManifest ? this.installedRoot : this.bundledRoot()),
       platform: hostPlatform(),
-      runningJobs: [...this.running.keys()],
+      runningJobs: [...this.running.keys(), ...(this.altbaseCpu?.isActive() ? ['altbase-cpu'] : [])],
       dataBytes: await directoryBytes(this.dataRoot),
       dataPath: this.dataRoot,
     }
@@ -852,13 +855,11 @@ class MiningModuleManager {
       }
       await fs.promises.copyFile(path.join(source, 'package.manifest.json'), path.join(temporary, 'package.manifest.json'), fs.constants.COPYFILE_EXCL)
       await this.verifyPackage(temporary)
-      await this.stopAll()
-      if (fs.existsSync(this.installedRoot)) await fs.promises.rename(this.installedRoot, backup)
-      await fs.promises.rename(temporary, this.installedRoot)
-      await fs.promises.rm(backup, { recursive: true, force: true })
-      this.runtimePromise = null
-      this.frontendPackagePromise = null
-      this.moduleUpdateCache = null
+      await this.changePackage(async () => {
+        if (fs.existsSync(this.installedRoot)) await fs.promises.rename(this.installedRoot, backup)
+        await fs.promises.rename(temporary, this.installedRoot)
+        await fs.promises.rm(backup, { recursive: true, force: true })
+      }, { requireIdle: true })
       this.emit({ type: 'module-installed', version: manifest.version })
       return this.status()
     } catch (error) {
@@ -869,13 +870,11 @@ class MiningModuleManager {
   }
 
   async remove({ preserveData = false } = {}) {
-    await this.stopAll()
     await this.cancelAndWaitForDownloads()
-    await fs.promises.rm(this.installedRoot, { recursive: true, force: true })
-    if (!preserveData) await fs.promises.rm(this.dataRoot, { recursive: true, force: true })
-    this.runtimePromise = null
-    this.frontendPackagePromise = null
-    this.moduleUpdateCache = null
+    await this.changePackage(async () => {
+      await fs.promises.rm(this.installedRoot, { recursive: true, force: true })
+      if (!preserveData) await fs.promises.rm(this.dataRoot, { recursive: true, force: true })
+    })
     this.emit({ type: 'module-removed', preserveData })
     return this.status()
   }
@@ -908,6 +907,40 @@ class MiningModuleManager {
     return this.runtimePromise
   }
 
+  async changePackage(operation, { requireIdle = false } = {}) {
+    if (this.packageChanging) throw new Error('Mining module is already being changed')
+    if (requireIdle && this.hasManagedJobs()) throw new Error('Stop active mining jobs before updating the module')
+    this.packageChanging = true
+    try {
+      await this.stopAll()
+      await operation()
+    } finally {
+      this.runtimePromise = null
+      this.frontendPackagePromise = null
+      this.moduleUpdateCache = null
+      this.upstreamUpdateCache = null
+      this.altbaseCpu = null
+      this.packageChanging = false
+    }
+  }
+
+  async requestAltbaseCpu(action, address) {
+    if (!['status', 'start', 'stop'].includes(action)) throw new Error('Unknown Altbase CPU mining action')
+    if (this.packageChanging) throw new Error('Mining module is being changed')
+    if (action === 'stop') await this.stopAltbaseCpu()
+    const revision = this.altbaseCpuRevision
+    const runtime = await this.runtime()
+    if (revision !== this.altbaseCpuRevision || this.packageChanging) throw new Error('Mining session changed')
+    if (typeof runtime.createAltbaseCpuMiner !== 'function') throw new Error('The installed Mining module does not support Altbase CPU mining')
+    this.altbaseCpu ??= runtime.createAltbaseCpuMiner()
+    return action === 'start' ? this.altbaseCpu.start(address) : this.altbaseCpu.status()
+  }
+
+  async stopAltbaseCpu() {
+    this.altbaseCpuRevision++
+    await this.altbaseCpu?.stop()
+  }
+
   async bundledRuntime() {
     if (!this.bundledRuntimePromise) {
       const manifest = await this.verifyPackage(this.bundledRoot(), null, !this.app.isPackaged)
@@ -916,20 +949,6 @@ class MiningModuleManager {
       this.bundledRuntimePromise = import(`${pathToFileURL(entry).href}?bundled=${encodeURIComponent(manifest.version)}`)
     }
     return this.bundledRuntimePromise
-  }
-
-  async ensureInstalledBundleIsCurrent() {
-    if (!await this.isInstalled()) return this.status()
-    let installed
-    try {
-      installed = await this.verifyPackage(this.installedRoot)
-    } catch {
-      return this.install()
-    }
-    const bundled = await this.verifyPackage(this.bundledRoot(), null, !this.app.isPackaged)
-    return compareModuleReleases(bundled, installed) > 0
-      ? this.install()
-      : this.status()
   }
 
   async frontendPackage() {
@@ -1350,7 +1369,8 @@ class MiningModuleManager {
         // A corrupt local module is replaceable by a GitHub release.
       }
     }
-    const current = installed || await this.verifyPackage(this.bundledRoot(), null, !this.app.isPackaged)
+    const bundled = await this.verifyPackage(this.bundledRoot(), null, !this.app.isPackaged)
+    const current = installed || bundled
     let value
     try {
       const repository = await this.updateRepository(installed ? this.installedRoot : this.bundledRoot())
@@ -1373,6 +1393,7 @@ class MiningModuleManager {
         latestVersion,
         updateAvailable: Boolean(installed && compareModuleReleases(manifest, current) > 0),
         installable: Boolean(!installed && compareModuleReleases(manifest, current) >= 0),
+        preferredSource: compareModuleReleases(manifest, bundled) > 0 ? 'github' : 'bundled',
         publishedAt: String(release.published_at || release.created_at || ''),
         sourceUrl: sourceUrl.href,
         manifest,
@@ -1446,16 +1467,14 @@ class MiningModuleManager {
       await fs.promises.rm(temporary, { recursive: true, force: true })
       await runtime.extractMinerArchive(archive, temporary, update.artifact.archive)
       await this.verifyPackage(temporary, update.manifest)
-      await this.stopAll()
-      controller.signal.throwIfAborted()
-      await fs.promises.mkdir(parent, { recursive: true, mode: 0o700 })
-      if (fs.existsSync(this.installedRoot)) await fs.promises.rename(this.installedRoot, backup)
-      await fs.promises.rename(temporary, this.installedRoot)
-      await fs.promises.rm(backup, { recursive: true, force: true })
+      await this.changePackage(async () => {
+        controller.signal.throwIfAborted()
+        await fs.promises.mkdir(parent, { recursive: true, mode: 0o700 })
+        if (fs.existsSync(this.installedRoot)) await fs.promises.rename(this.installedRoot, backup)
+        await fs.promises.rename(temporary, this.installedRoot)
+        await fs.promises.rm(backup, { recursive: true, force: true })
+      }, { requireIdle: true })
       await fs.promises.rm(archive, { force: true })
-      this.runtimePromise = null
-      this.frontendPackagePromise = null
-      this.moduleUpdateCache = null
       this.emit({ type: 'module-installed', version: update.latestVersion, source: 'github-release' })
       return this.status()
     } catch (error) {
@@ -1489,7 +1508,7 @@ class MiningModuleManager {
           currentVersion,
           latestVersion: discovered.version,
           updateAvailable: Boolean(currentVersion && compareVersions(discovered.version, currentVersion) > 0),
-          installable: true,
+          installable: !currentVersion || compareVersions(discovered.version, currentVersion) >= 0,
           requiresSignedCatalog: false,
           checkedAt: new Date(now).toISOString(),
           ...discovered,
@@ -1518,6 +1537,7 @@ class MiningModuleManager {
   async downloadMinerArtifactNow(artifact, destination, options) {
     const source = new URL(artifact.url)
     if (source.protocol !== 'https:' || source.username || source.password) throw new Error('Miner download URL must use HTTPS without credentials')
+    options.signal.throwIfAborted()
     await fs.promises.mkdir(path.dirname(destination), { recursive: true, mode: 0o700 })
     await fs.promises.rm(destination, { force: true })
     const partial = `${destination}.part`
@@ -1535,6 +1555,7 @@ class MiningModuleManager {
     }
     const headers = new Headers()
     if (offset > 0) headers.set('Range', `bytes=${offset}-`)
+    options.signal.throwIfAborted()
     const response = await fetch(source, {
       headers,
       redirect: 'follow',
@@ -1570,13 +1591,14 @@ class MiningModuleManager {
       if (received > MAX_UPSTREAM_ARTIFACT_BYTES) body.destroy(new Error('Miner download exceeds the local size limit'))
       else options.onProgress?.({ received, total: progressTotal, resumed })
     })
-    await pipeline(body, fs.createWriteStream(partial, { flags: offset > 0 ? 'a' : 'w', mode: 0o600 }))
+    await pipeline(body, fs.createWriteStream(partial, { flags: offset > 0 ? 'a' : 'w', mode: 0o600 }), { signal: options.signal })
     const metadata = await fs.promises.lstat(partial)
     if (total > 0 && received !== total) throw Error('Miner download ended before the declared size was received')
     if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.size < 1 || metadata.size > MAX_UPSTREAM_ARTIFACT_BYTES) {
       throw new Error('Miner download is not a valid local file')
     }
     const sha256 = await sha256File(partial)
+    options.signal.throwIfAborted()
     await fs.promises.rename(partial, destination)
     options.onProgress?.({ received: metadata.size, total: metadata.size, resumed })
     return { ...artifact, size: metadata.size, sha256 }
@@ -1902,6 +1924,7 @@ class MiningModuleManager {
   }
 
   async startJob(jobId) {
+    if (this.packageChanging) throw new Error('Mining module is being changed')
     const id = safeId(jobId, 'job identifier')
     if (this.running.has(id)) return { ok: true, alreadyRunning: true }
     const job = await this.loadJob(id)
@@ -1950,6 +1973,7 @@ class MiningModuleManager {
         temperatureCelsius: null,
       },
     }
+    if (this.packageChanging) throw new Error('Mining module is being changed')
     this.running.set(id, state)
     try {
       await this.evaluateRuntimeGuard(state)
@@ -2165,13 +2189,16 @@ class MiningModuleManager {
   }
 
   async stopAll() {
-    const results = await Promise.allSettled([...this.running.keys()].map((jobId) => this.stopJob(jobId)))
+    const results = await Promise.allSettled([
+      this.stopAltbaseCpu(),
+      ...[...this.running.keys()].map((jobId) => this.stopJob(jobId)),
+    ])
     const failures = results.filter((result) => result.status === 'rejected')
     if (failures.length > 0) throw new AggregateError(failures.map((result) => result.reason), 'One or more mining jobs could not be stopped')
   }
 
   hasManagedJobs() {
-    return this.running.size > 0
+    return this.running.size > 0 || this.altbaseCpu?.isActive() === true
   }
 
   async restoreAutoStart() {

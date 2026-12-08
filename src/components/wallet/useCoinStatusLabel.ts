@@ -10,6 +10,8 @@ export const useCoinStatusLabel = () => {
         ? t('coinStatusRecovering')
       : status === 'preparing'
         ? t('coinStatusPreparing')
+      : status === 'awaiting-network'
+        ? t('coinStatusAwaitingNetwork')
       : status === 'maintenance'
         ? t('coinStatusMaintenance')
         : status

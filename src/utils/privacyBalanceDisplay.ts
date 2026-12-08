@@ -1,7 +1,13 @@
 import type { Coin, CoinStatus } from '../types/coin'
 import type { NativeReadiness } from '../services/privacyWalletTypes'
+import { ALTBASE_COIN_ID } from '../builtin-coins/altbase'
 
 export const privacyBalanceDisplay = (coin: Pick<Coin, 'id' | 'status' | 'balance' | 'recoveryProgress'>, readiness: NativeReadiness) => {
+  if (coin.status === 'awaiting-network') return { unverified: true, hideZero: true, status: coin.status }
+  if (coin.id === ALTBASE_COIN_ID) {
+    const unverified = coin.status !== 'active' || coin.balance === ''
+    return { unverified, hideZero: unverified && Number(coin.balance) === 0, status: coin.status }
+  }
   if (['xelis', 'mwc'].includes(coin.id)) {
     const unverified = coin.status !== 'active'
     return { unverified, hideZero: unverified && Number(coin.balance) === 0, status: coin.status }

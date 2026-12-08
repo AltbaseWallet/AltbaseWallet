@@ -31,17 +31,20 @@ const COIN_LCW_CODE = {
   quai:          'QUAI',
 }
 
-// CapStash isn't on LiveCoinWatch — it trades on nonkyc.io.
-// We fetch its USDT pair directly from their public REST.
+// Direct NonKYC USDT markets also cover coins missing an aggregator quote.
 const NONKYC_PAIRS = {
   capstash: 'CAP_USDT',
   epic: 'EPIC_USDT',
   zano: 'ZANO_USDT',
+  bitcoin2: 'BC2_USDT',
+  bitcoincashii: 'BCH2_USDT',
+  kerrigan: 'KRGN_USDT',
 }
 
-// LitecoinII trades on NestEx as LC2/USDT.
+// NestEx also provides an independent Kerrigan market.
 const NESTEX_PAIRS = {
   litecoinii: 'LC2_USDT',
+  kerrigan: 'KRGN_USDT',
 }
 
 // XGR is traded against USDC on Dex-Trade. This direct market feed is the
@@ -75,6 +78,14 @@ const COINGECKO_IDS = {
   ethereum: 'ethereum', bsc: 'binancecoin', polygon: 'polygon-ecosystem-token', solana: 'solana', tron: 'tron',
   bitcoincash: 'bitcoin-cash', digibyte: 'digibyte', peercoin: 'peercoin', zcash: 'zcash', xelis: 'xelis', mwc: 'mimblewimblecoin',
   bitcoin: 'bitcoin',
+  bitcoin2: 'bitcoinii',
+  bitcoincashii: 'bitcoin-cash-ii',
+  firo: 'zcoin',
+  junkcoin: 'junkcoin',
+  pepecoin: 'pepecoin-network',
+  raptoreum: 'raptoreum',
+  scash: 'satoshi-cash-network',
+  terracoin: 'terracoin',
   monero: 'monero',
   quai: 'quai-network',
   xgr: 'xgr',
@@ -142,7 +153,8 @@ const fetchFromNonkyc = async (pair) => {
     const r = await fetchWithTimeout(`https://nonkyc.io/api/v2/ticker/${pair}`)
     if (!r.ok) throw new Error(`nonkyc http ${r.status}`)
     const data = await r.json()
-    const price = parseFloat(data?.last_price)
+    if (data?.ticker_id !== pair) return null
+    const price = Number(data.last_price)
     return Number.isFinite(price) && price > 0 ? price : null
   } catch (err) {
     logger.warn('priceFeed.nonkycFailed', { pair, error: err.message })
@@ -304,9 +316,10 @@ const startPriceFeed = ({ primaryKey, backupKey }) => {
           await new Promise((resolve) => setTimeout(resolve, 250))
         }
       }
-      // NonKYC coins (CapStash etc.) — fetched in parallel
+      // Fill absent quotes from the exact NonKYC markets.
       await Promise.all(
         Object.entries(NONKYC_PAIRS).map(async ([coinId, pair]) => {
+          if (refreshed.has(coinId)) return
           const rate = await fetchFromNonkyc(pair)
           if (rate !== null) {
             storePrice(coinId, rate)
@@ -316,6 +329,7 @@ const startPriceFeed = ({ primaryKey, backupKey }) => {
       // NestEx coins fetched in parallel.
       await Promise.all(
         Object.entries(NESTEX_PAIRS).map(async ([coinId, pair]) => {
+          if (refreshed.has(coinId)) return
           const rate = await fetchFromNestex(pair)
           if (rate !== null) {
             storePrice(coinId, rate)

@@ -14,9 +14,12 @@ import { walletSnapshotService } from '../services/walletSnapshotService'
 import { buildWalletLoadProgress, type WalletLoadProgressHandler } from '../types/walletLoadProgress'
 import { fromBaseUnits, toBaseUnits } from '../utils/decimalAmount'
 import { coinDebugLog, quaiDebugLog, quaiDebugLogError } from '../utils/quaiDebugLog'
+import { ALTBASE_COIN_ID } from '../builtin-coins/altbase'
 import { isWalletAddressVariant } from '../utils/walletAddressOwnership'
 import { isPrivacyCoin } from '../utils/privacyCoins'
+import { nativePrivacySubtransfers, type PrivacySubtransfers } from '../utils/privacySubtransfers'
 import { isAccountCoin } from '../utils/accountCoins'
+import { coinModuleRegistry } from '../coin-modules'
 import { isUtxoCoin } from '../utils/utxoCoins'
 import { shouldUseFreshIncomingUtxoOverlay } from '../utils/utxoBalanceSyncProfile'
 import { shouldPreferUtxoTotal } from '../utils/utxoBalanceReconciliation'
@@ -331,6 +334,29 @@ const reservationTrackedBySnapshot = (
   return (txid && snapshotTxids.has(txid)) || (snapshotPendingUnits > 0n && snapshotPendingUnits >= delta)
 }
 
+const confirmedOutgoingHeights = (transactions: Transaction[]) => {
+  const heights = new Map<string, number>()
+  for (const tx of transactions) {
+    const height = tx.blockHeight ?? 0
+    if (tx.type === 'outgoing' && tx.status === 'confirmed' && tx.verification !== 'unverified'
+      && Number.isSafeInteger(height) && height > 0 && tx.txHash) {
+      heights.set(txKey(tx), height)
+    }
+  }
+  return heights
+}
+
+const snapshotIncludesConfirmedSpend = (
+  reservation: ReservedOutgoing,
+  snapshot: WalletSnapshotCoin | undefined,
+  confirmedHeights: ReadonlyMap<string, number>,
+) => {
+  if (!reservation.txHash || !snapshot?.network || snapshot.network.initialBlockDownload) return false
+  const height = confirmedHeights.get(txKey({ coinId: reservation.coinId, txHash: reservation.txHash }))
+  const tip = snapshot.network.blocks
+  return height !== undefined && typeof tip === 'number' && Number.isSafeInteger(tip) && tip >= height
+}
+
 const pruneFreshIncomingBalanceGateTxs = (now = Date.now()) => {
   for (const [key, entry] of freshIncomingBalanceGateTxs.entries()) {
     if (entry.expiresAt <= now) freshIncomingBalanceGateTxs.delete(key)
@@ -592,7 +618,9 @@ const balanceStringFromSnapshot = (
   const addressBalances = addresses
     .map((address) => coinSnapshot?.balances?.[address])
     .filter((item): item is NonNullable<typeof item> => Boolean(item))
-  if (isAccountCoin(coin) && addressBalances.length > 0) {
+  const partialPluginBalance = coin.walletEngine === 'plugin' && addressBalances.length !== addresses.length
+  if (partialPluginBalance && !coinSnapshot?.walletBalance) return null
+  if (isAccountCoin(coin) && !partialPluginBalance && addressBalances.length > 0) {
     const units = addressBalances.reduce(
       (sum, item) => sum + atomicAmountToBigInt(item.balance ?? item.balance_spendable),
       0n,
@@ -655,6 +683,10 @@ const spendableStringFromSnapshot = (
     const balances = addresses
       .map((address) => coinSnapshot?.balances?.[address])
       .filter((item): item is NonNullable<typeof item> => Boolean(item))
+    if (coin.walletEngine === 'plugin' && balances.length !== addresses.length) {
+      const total = coinSnapshot?.walletBalance?.balance_spendable
+      return total === undefined ? null : fromBaseUnits(atomicAmountToBigInt(total), decimalsForSatsPerCoin(coin.satsPerCoin ?? 100_000_000))
+    }
     if (balances.length > 0) {
       const units = balances.reduce(
         (sum, item) => sum + atomicAmountToBigInt(item.balance_spendable ?? item.balance),
@@ -689,6 +721,17 @@ const snapshotHasSettledAddressBalance = (
   coinSnapshot: WalletSnapshotCoin | undefined,
   addresses: string[] = [],
 ) => snapshotBalancesForAddresses(coinSnapshot, addresses).some((balance) => Number(balance.pendingIncoming ?? 0) === 0)
+
+const snapshotHasCurrentAccountBalances = (snapshot: WalletSnapshotCoin | undefined, addresses: string[]) => {
+  const network = snapshot?.network
+  return Boolean(network && Number.isSafeInteger(network.blocks) && network.blocks > 0
+    && network.headers === network.blocks && network.initialBlockDownload !== true
+    && !snapshot?.errors?.network && !snapshot?.errors?.balance && addresses.length > 0
+    && addresses.every((address) => {
+      const balance = snapshot?.balances[address]
+      return balance && balance.balance != null && balance.balance_spendable != null
+    }))
+}
 
 const addServerTxids = (coinId: string, target: Set<string>, txids: Array<string | undefined | null>) => {
   for (const txid of txids) {
@@ -871,10 +914,15 @@ const incomingUnitsAfterReservation = (
   const reservationCreatedAtMs = Date.parse(reservation.createdAt)
   if (!Number.isFinite(reservationCreatedAtMs)) return 0n
   const clockSkewGraceMs = options.clockSkewGraceMs ?? 5_000
+  // Inputs funded the balance used to prepare the send. Block timestamps can
+  // overlap the reservation time, so dates alone cannot identify new credits.
+  const fundingTxids = new Set((reservation.spentOutpoints ?? [])
+    .map(({ txid }) => normalizedTxHash(txid, reservation.coinId)))
   let total = 0n
   for (const tx of transactions) {
     if (tx.coinId !== reservation.coinId || tx.type !== 'incoming') continue
     if (tx.spent && !options.includeSpentIncoming) continue
+    if (fundingTxids.has(normalizedTxHash(tx.txHash, tx.coinId))) continue
     const txCreatedAtMs = Date.parse(tx.createdAt)
     if (!Number.isFinite(txCreatedAtMs)) continue
     if (txCreatedAtMs < reservationCreatedAtMs - clockSkewGraceMs) continue
@@ -1065,8 +1113,7 @@ const privacySnapshotBalanceFromTransactions = (rawTransactions: unknown[] | und
       type?: 'incoming' | 'outgoing'
       fee?: string | number
       spent?: boolean
-      subtransfers?: Array<{ amount?: string | number; is_income?: boolean }>
-    }
+    } & PrivacySubtransfers
     const direction = tx.direction ?? tx.type
     if (tx.amount !== undefined && direction) {
       const amount = toBaseUnits(String(tx.amount), decimals)
@@ -1083,7 +1130,7 @@ const privacySnapshotBalanceFromTransactions = (rawTransactions: unknown[] | und
       sawAmount = true
       continue
     }
-    for (const transfer of tx.subtransfers ?? []) {
+    for (const transfer of nativePrivacySubtransfers(tx)) {
       const amount = atomicFromRaw(transfer.amount)
       ledgerTotal += transfer.is_income ? amount : -amount
       sawAmount = true
@@ -2123,6 +2170,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
     const consecutiveFailures = { ...get().consecutiveFailures }
     const prices = snapshot.prices ?? {}
     const next = (get().coins.length > 0 ? get().coins : cached).map((coin) => {
+      if (coin.status === 'awaiting-network') return coin
       const network = snapshot.coins[coin.id]?.network
       const status = statusWithPrivacyRuntime(coin, network ? networkToStatus(network) : coin.status)
       if (status === 'active') {
@@ -2163,7 +2211,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
       refreshing: true,
     })
 
-    const enabled = cached.filter((coin) => coin.enabled)
+    const enabled = cached.filter((coin) => coin.enabled && coin.status !== 'awaiting-network')
     const sendReadyCoins = enabled.filter((coin) => !coin.deferStartupBalance && !isPrivacyCoin(coin))
     const nonAccountSendReadyCoins = sendReadyCoins.filter((coin) => !isAccountCoin(coin))
     const accountSendReadyCoins = sendReadyCoins.filter((coin) => isAccountCoin(coin))
@@ -2201,6 +2249,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
     const statusFailures = { ...get().consecutiveFailures }
     const statusPrices = networkSnapshot.prices ?? {}
     const statusCoins = (get().coins.length > 0 ? get().coins : cached).map((coin) => {
+      if (coin.status === 'awaiting-network') return coin
       const network = networkSnapshot.coins[coin.id]?.network
       const status = statusWithPrivacyRuntime(coin, network ? networkToStatus(network) : coin.status)
       if (status === 'active') {
@@ -2255,6 +2304,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
     const coinById = new Map(cached.map((coin) => [coin.id, coin]))
     const itemsByCoin = new Map(items.map((item) => [item.coin, item.addresses]))
     const next = await Promise.all((get().coins.length > 0 ? get().coins : cached).map(async (coin) => {
+      if (coin.status === 'awaiting-network') return coin
       const coinSnapshot = snapshot.coins[coin.id]
       const networkStatus = coinSnapshot?.network ? networkToStatus(coinSnapshot.network) : coin.status
       let status = statusWithPrivacyRuntime(coin, networkStatus)
@@ -2388,7 +2438,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
     if (!targetedRefresh) void get().refreshPrivacyBalances()
 
     // 2. Refresh status + balances + prices through one batched gateway call.
-    const enabled = cached.filter((c) => c.enabled)
+    const enabled = cached.filter((c) => c.enabled && c.status !== 'awaiting-network')
     const refreshEnabled = targetedRefresh
       ? enabled.filter((coin) => onlyCoinIds.has(coin.id))
       : enabled
@@ -2752,7 +2802,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
         finalById.set(id, { status: 'recovering', balance, spendableBalance, balanceFromServer, coinSnapshot, addresses })
         continue
       }
-      if (isPrivacyCoin(cachedById.get(id)) && (rawStatus === 'syncing' || rawStatus === 'preparing')) {
+      if ((id === ALTBASE_COIN_ID || isPrivacyCoin(cachedById.get(id))) && (rawStatus === 'syncing' || rawStatus === 'preparing')) {
         consecutiveFailures[id] = 0
         finalById.set(id, { status: rawStatus, balance, spendableBalance, balanceFromServer, coinSnapshot, addresses })
         continue
@@ -2816,6 +2866,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
     }
 
     const storedTransactions = readStoredTransactions()
+    const confirmedHeights = confirmedOutgoingHeights(storedTransactions)
     const recentOutgoingByCoin = new Set(
       storedTransactions
         .filter((tx) => tx.type === 'outgoing' && tx.status !== 'failed')
@@ -2930,9 +2981,11 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
       return
     }
     const nextCoins = latest.map((c) => {
+      if (c.status === 'awaiting-network') return c
       const current = beforeFinalById.get(c.id) ?? c
       const f = finalById.get(c.id)
       const status = f?.status ?? current.status
+      if (c.id === ALTBASE_COIN_ID && !f?.balanceFromServer && current.balance === '') return { ...c, status }
       const rememberedRecoveryProgress = isPrivacyCoin(c)
         ? getRememberedPrivacyRecoveryProgress(c.id as PrivacyCoin)
         : undefined
@@ -2946,6 +2999,8 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
       const pendingIncomingUnits = pendingIncoming?.units ?? 0n
       const pendingIncomingKeys = pendingIncoming?.keys ?? []
       const accountCoin = isAccountCoin(c)
+      const verifiedAccountModule = f?.balanceFromServer === true
+        && coinModuleRegistry.descriptor(c.id)?.capabilities.includes('assets') === true
       const utxoCoin = isUtxoCoin(c)
       const privacyCoin = isPrivacyCoin(c)
       const epicCoin = c.id === 'epic'
@@ -2976,6 +3031,9 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
       const shouldApplyExpectedAfterFloor = utxoCoin && hasPendingReservation
       if (f?.balanceFromServer) {
         for (const reservation of coinReservations) {
+          // A confirmed spend in the current chain view is already reflected
+          // even when new credits make the balance exceed its post-send estimate.
+          if (utxoCoin && snapshotIncludesConfirmedSpend(reservation, f.coinSnapshot, confirmedHeights)) continue
           let expectedAfter = reservation.expectedBalanceAfter ? toBaseUnits(reservation.expectedBalanceAfter, decimals) : null
           const delta = (reservation.internal ? 0n : toBaseUnits(reservation.amount, decimals)) + toBaseUnits(reservation.fee ?? '0', decimals)
           const before = reservation.balanceBefore ? toBaseUnits(reservation.balanceBefore, decimals) : null
@@ -2990,7 +3048,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
           const expectedAfterWithLaterIncoming = expectedAfter === null
             ? null
             : expectedAfter + incomingUnitsAfterReservation(storedTransactions, reservation, decimals, {
-              clockSkewGraceMs: utxoCoin ? 60_000 : 5_000,
+              clockSkewGraceMs: utxoCoin ? 0 : 5_000,
             })
           const quaiSnapshotStillStale = quaiAccountCoin
             && expectedAfterWithLaterIncoming !== null
@@ -3091,7 +3149,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
         && snapshotBalancesForAddresses(f.coinSnapshot, f.addresses ?? []).length > 0
         && snapshotUtxoUnits(f.coinSnapshot, f.addresses ?? []) === 0n
       )
-      const transientZeroRead = (isUtxoCoin(c) || isAccountCoin(c))
+      const transientZeroRead = !verifiedAccountModule && (isUtxoCoin(c) || isAccountCoin(c))
         && f?.balanceFromServer
         && reservedUnits === 0n
         && nextUnits === 0n
@@ -3117,7 +3175,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
           const diff = units > dropUnits ? units - dropUnits : dropUnits - units
           return diff <= ACCOUNT_BALANCE_DROP_MATCH_TOLERANCE_UNITS
         })
-      const freshIncomingServerLag = (isUtxoCoin(c) || isAccountCoin(c))
+      const freshIncomingServerLag = !verifiedAccountModule && (isUtxoCoin(c) || isAccountCoin(c))
         && f?.balanceFromServer
         && reservedUnits === 0n
         && nextUnits < previousUnits
@@ -3172,7 +3230,10 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
       ) {
         coinsWithBalanceChange.add(c.id)
         const nextVisibleUnits = toBaseUnits(balance || '0', decimals)
-        if (nextVisibleUnits > previousUnits) {
+        // A current account balance can arrive before the history index.
+        // Save it now and reload history independently below.
+        const currentAccountBalance = accountCoin && snapshotHasCurrentAccountBalances(f.coinSnapshot, f.addresses ?? [])
+        if (nextVisibleUnits > previousUnits && !verifiedAccountModule && !currentAccountBalance) {
           const deltaUnits = nextVisibleUnits - previousUnits
           const localPendingIncomingCoversDelta = pendingIncomingUnits >= deltaUnits
           const largeHistoricalJump = !accountCoin
@@ -3481,9 +3542,8 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
       quaiDebugLog('coins.abort.afterCompute', { loadSeq, activeSeq: coinLoadSeq })
       return
     }
-    // The gateway balance is authoritative and ALREADY includes unconfirmed.
-    // For increases, require a matching history row or synthetic UTXO row
-    // before saving, so deposits do not show as "balance first, tx later".
+    // UTXO balance increases can include unconfirmed funds. Reconcile them
+    // against network history or a synthetic row from the same snapshot.
     let incomingHistoryCovered = new Set<string>()
     if (incomingBalanceIncreases.size > 0 && stillSameWallet(expectedScope, expectedMnemonic)) {
       quaiDebugLog('coins.incomingHistory.start', {
@@ -3739,6 +3799,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
           const deferredIncomingBalanceIncreases = new Map<string, IncomingBalanceIncrease>()
           const currentReservations = readReservedOutgoing()
           const deferredStoredTransactions = readStoredTransactions()
+          const deferredConfirmedHeights = confirmedOutgoingHeights(deferredStoredTransactions)
           const deferredRecentOutgoingByCoin = new Set(
             deferredStoredTransactions
               .filter((tx) => tx.type === 'outgoing' && tx.status !== 'failed')
@@ -3775,6 +3836,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
               let expectedAfterFloor = 0n
               let zeroExpectedAfter = false
               for (const reservation of Object.values(currentReservations).filter((item) => item.coinId === coin.id)) {
+                if (snapshotIncludesConfirmedSpend(reservation, coinSnapshot, deferredConfirmedHeights)) continue
                 let expectedAfter = reservation.expectedBalanceAfter ? toBaseUnits(reservation.expectedBalanceAfter, decimals) : null
                 const delta = (reservation.internal ? 0n : toBaseUnits(reservation.amount, decimals)) + toBaseUnits(reservation.fee ?? '0', decimals)
                 const before = reservation.balanceBefore ? toBaseUnits(reservation.balanceBefore, decimals) : null
@@ -3789,7 +3851,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
                 const expectedAfterWithLaterIncoming = expectedAfter === null
                   ? null
                   : expectedAfter + incomingUnitsAfterReservation(deferredStoredTransactions, reservation, decimals, {
-                    clockSkewGraceMs: 60_000,
+                    clockSkewGraceMs: 0,
                   })
                 if (
                   reservation.status === 'pending'

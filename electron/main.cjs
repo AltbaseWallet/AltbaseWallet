@@ -1,11 +1,12 @@
 const vault = require('./vault.cjs')
-const { app, BrowserWindow, Menu, ipcMain, Notification, powerMonitor, protocol, safeStorage, screen, shell } = require('electron')
+const { app, BrowserWindow, dialog, Menu, ipcMain, Notification, powerMonitor, protocol, safeStorage, screen, shell } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { NativeCoreClient, stopAllNativeCoreChildren } = require('./native-core-client.cjs')
 const { priorityNodePoolKey } = require('./native-core-routing.cjs')
 const { MiningModuleManager } = require('./mining-module-manager.cjs')
+const { isLocalWalletTransactionId } = require('./local-wallet-transaction-id.cjs')
 
 const APP_ID = 'com.altbase.wallet'
 const APP_NAME = 'Altbase Wallet'
@@ -27,6 +28,7 @@ let epicSendQuitWait = null
 let miningManager = null
 let miningQuitWait = null
 let allowQuitAfterMining = false
+let walletUpdateQuitWait = null
 const privacyNativeCores = new Map()
 const nodeNativeCores = new Map()
 const priorityNodeNativeCores = new Map()
@@ -243,6 +245,8 @@ migrateUserDataDirectory()
 
 if (process.platform === 'win32') {
   app.setAppUserModelId(APP_ID)
+} else if (process.platform === 'linux') {
+  app.setDesktopName(`${APP_ID}.desktop`)
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock()
@@ -256,9 +260,16 @@ app.setAboutPanelOptions({
 })
 
 const windowIconPath = () => {
-  if (app.isPackaged) return path.join(process.resourcesPath, 'build', 'icon.ico')
-  return path.join(__dirname, '..', 'build', 'icon.ico')
+  if (process.platform === 'win32') {
+    const root = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..')
+    return path.join(root, 'build', 'icon.ico')
+  }
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'build', 'icon.png')
+    : path.join(__dirname, '..', 'logo.png')
 }
+
+const windowsShellIconPath = () => app.isPackaged ? process.execPath : windowIconPath()
 
 const WINDOW_STATE_FILE = 'window-state.json'
 const WINDOW_MIN_WIDTH = 360
@@ -315,7 +326,7 @@ const ensureWindowsToastRegistration = () => {
     target: process.execPath,
     cwd: path.dirname(process.execPath),
     description: APP_NAME,
-    icon: windowIconPath(),
+    icon: windowsShellIconPath(),
     iconIndex: 0,
     appUserModelId: APP_ID,
   }
@@ -333,7 +344,9 @@ const ensureWindowsToastRegistration = () => {
     const wantedTarget = path.normalize(details.target).toLowerCase()
     const alreadyRegistered =
       currentTarget === wantedTarget &&
-      current?.appUserModelId === APP_ID
+      current?.appUserModelId === APP_ID &&
+      current?.icon && path.normalize(current.icon).toLowerCase() === path.normalize(details.icon).toLowerCase() &&
+      current.iconIndex === details.iconIndex
 
     if (!alreadyRegistered) {
       const operation = fs.existsSync(shortcutPath) ? 'replace' : 'create'
@@ -491,7 +504,7 @@ ipcMain.handle('coin-sdk:request', async (event, request) => {
     const message = error instanceof Error ? error.message : 'Local wallet module failed'
     const secret = request?.params?.mnemonic
     return { ok: false, error: secret ? 'Local wallet could not open or derive this recovery phrase' : message,
-      ...(!secret && /^[0-9a-f]{64}$/i.test(error?.txid || '') && typeof error?.uncertain === 'boolean'
+      ...(!secret && isLocalWalletTransactionId(request?.coin,error?.txid) && typeof error?.uncertain === 'boolean'
         ? { txid: error.txid, uncertain: error.uncertain } : {}) }
   }
 })
@@ -522,6 +535,7 @@ ipcMain.handle('core:request', async (event, request = {}) => {
 ipcMain.handle('core:reset-session', async (event) => {
   try {
     if (!isTrustedIpcEvent(event)) throw new Error('Untrusted IPC sender')
+    await miningManager?.stopAltbaseCpu()
     pluginManager?.closeSessions()
     await require('./coin-sdk.cjs').closeCoinSdks()
     for (const client of activeNativeClients()) {
@@ -535,6 +549,21 @@ ipcMain.handle('core:reset-session', async (event) => {
     nodeNativeCores.clear()
     priorityNodeNativeCores.clear()
     return { ok: true }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+})
+
+const walletUpdater = require('./wallet-updater.cjs').createWalletUpdater(app, (status) => {
+  safeSend(mainWindow?.webContents, 'app:update-status', status)
+})
+
+ipcMain.handle('app:update', async (event, request) => {
+  try {
+    if (!isTrustedIpcEvent(event)) throw new Error('Untrusted IPC sender')
+    if (request?.action === 'status') return { ok: true, result: walletUpdater.status() }
+    if (request?.action === 'download') return { ok: true, result: await walletUpdater.download(request.version) }
+    throw new Error('Unknown application update action')
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }
   }
@@ -579,6 +608,7 @@ const MINING_METHODS = new Set([
   'status', 'install', 'remove', 'verify', 'manifest',
   'checkModuleUpdates', 'installModuleUpdate', 'cancelModuleDownload',
   'catalog', 'hardware',
+  'altbaseCpu',
   'customPools', 'saveCustomPool', 'removeCustomPool',
   'listJobs', 'saveJob', 'validateJob', 'removeJob', 'startJob', 'stopJob',
   'installedMiners', 'installMiner', 'checkMinerUpdates', 'installMinerUpdate', 'cancelMinerDownload', 'removeMiner',
@@ -605,6 +635,7 @@ ipcMain.handle('mining:request', async (event, request = {}) => {
       case 'cancelModuleDownload': result = manager.cancelModuleDownload(); break
       case 'catalog': result = await manager.catalog(); break
       case 'hardware': result = await manager.hardware(); break
+      case 'altbaseCpu': result = await manager.requestAltbaseCpu(params.action, params.address); break
       case 'customPools': result = await manager.customPools(); break
       case 'saveCustomPool': result = await manager.saveCustomPool(params.pool); break
       case 'removeCustomPool': result = await manager.removeCustomPool(params.poolId); break
@@ -700,9 +731,9 @@ const createWindow = () => {
   if (process.platform === 'win32') {
     window.setAppDetails({
       appId: APP_ID,
-      appIconPath: windowIconPath(),
+      appIconPath: windowsShellIconPath(),
       appIconIndex: 0,
-      relaunchCommand: process.execPath,
+      relaunchCommand: `"${process.execPath}"`,
       relaunchDisplayName: APP_NAME,
     })
   }
@@ -766,8 +797,15 @@ app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return
   const shipped = app.isPackaged ? path.join(process.resourcesPath, 'coin-plugins')
     : path.resolve(__dirname, '../local-checks/coin-binaries', `${process.platform}-${process.arch}`)
-  const prepared = await require('./plugins/module-directory.cjs').prepareModuleDirectory(shipped, commonModulesDirectory,
-    () => getMiningManager().cacheBundledPackage(path.join(app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..'), 'modules', 'mining')))
+  let prepared
+  try {
+    prepared = await require('./plugins/module-directory.cjs').prepareModuleDirectory(shipped, commonModulesDirectory,
+      () => getMiningManager().cacheBundledPackage(path.join(app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..'), 'modules', 'mining')))
+  } catch {
+    dialog.showErrorBox(APP_NAME, 'The shared module directory could not be initialized. Close the other Altbase windows and check that the directory is writable, then reopen the wallet.')
+    app.quit()
+    return
+  }
   moduleFingerprints = prepared.fingerprints
   await getPluginManager().discover()
   ensureWindowsToastRegistration()
@@ -817,13 +855,10 @@ app.whenReady().then(async () => {
       return new Response('Mining module is unavailable', { status: 503 })
     }
   })
-  try {
-    await getMiningManager().ensureInstalledBundleIsCurrent()
-  } catch (error) {
-    console.error(`Mining module startup update failed: ${error instanceof Error ? error.message : String(error)}`)
-  }
   createWindow()
-  void getMiningManager().restoreAutoStart()
+  void getMiningManager().restoreAutoStart().catch(error => {
+    console.error(`Mining job auto-start failed: ${error instanceof Error ? error.message : String(error)}`)
+  })
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -857,6 +892,20 @@ app.on('before-quit', (event) => {
           error: error instanceof Error ? error.message : String(error),
         })
       })
+    return
+  }
+  if (walletUpdater.hasPending()) {
+    event.preventDefault()
+    if (!walletUpdateQuitWait) {
+      walletUpdateQuitWait = walletUpdater.launchPending()
+        .then(() => app.quit())
+        .catch(error => {
+          console.error(error.message)
+          if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show()
+          else app.quit()
+        })
+        .finally(() => { walletUpdateQuitWait = null })
+    }
     return
   }
   pluginManager?.closeSessions()

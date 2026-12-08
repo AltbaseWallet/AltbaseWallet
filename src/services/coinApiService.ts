@@ -1,4 +1,6 @@
 import { coinModuleRegistry } from '../coin-modules'
+import { ALTBASE_COIN_ID } from '../builtin-coins/altbase'
+import altbaseNetwork from '../../ops/backend/altbaseNetwork.json'
 import { pluginService } from './pluginService'
 import { validatePluginSnapshot } from './pluginSnapshot'
 import { pluginReadiness } from './pluginReadiness'
@@ -92,6 +94,7 @@ export type CoinNetwork = {
   ok: true
   coin: string
   chain: string
+  genesisHash?: string
   blocks: number
   headers: number
   bestBlockHash?: string
@@ -185,10 +188,26 @@ type MempoolDelta = { txid: string; satoshis: AtomicAmount; timestamp?: number }
 export type HistoryResponse = {
   ok: true
   address: string
+  partial?: boolean
+  accountTransfers?: AccountHistoryTransfer[]
   txids?: string[]
   deltas?: AddressDelta[]
   mempool?: MempoolDelta[]
   transactions?: RawTx[]
+}
+
+type AccountHistoryTransfer = {
+  txid: string
+  type: 'incoming' | 'outgoing'
+  status: 'confirmed' | 'failed' | 'submitted' | 'unknown'
+  from: string
+  to: string
+  amount: string
+  actualFee?: string
+  symbol?: string
+  asset?: string | null
+  at: number
+  blockHeight?: number
 }
 
 export type AddressMempoolPending = {
@@ -226,6 +245,7 @@ export type AccountFeeEstimate = {
   maxPriorityFeePerGas?: string
   transactionType?: string
   chainId?: number | string
+  genesisHash?: string
   source?: string
 }
 
@@ -233,6 +253,7 @@ export type AccountTxContext = AccountFeeEstimate & {
   from: string
   to?: string
   nonce: number
+  estimatedGasUsed?: string
   targetTick?: number
 }
 
@@ -455,8 +476,15 @@ const accountFeeEstimateFromResponse = (
   maxPriorityFeePerGas: response.maxPriorityFeePerGas,
   transactionType: response.transactionType,
   chainId: response.chainId,
+  genesisHash: response.genesisHash,
   source: response.source,
 })
+
+const requireAltbaseGenesis = (coinId: string, value: { genesisHash?: string }) => {
+  if (coinId === ALTBASE_COIN_ID && value.genesisHash !== altbaseNetwork.genesisHash) {
+    throw new Error('Altbase data is for a different genesis block')
+  }
+}
 
 const coinNodeJsonWithTimeout = async <T>(
   coinId: string,
@@ -466,14 +494,19 @@ const coinNodeJsonWithTimeout = async <T>(
   timeoutMs = 10_000,
   priority = false,
 ): Promise<T> => {
+  if (coinModuleRegistry.isAwaitingNetwork(coinId)) throw new Error('Coin is awaiting network launch')
   if (coinModuleRegistry.isPlugin(coinId)) return pluginService.request<T>(coinId, 'nodeRequest', { path, method, body: body ? JSON.parse(body) : undefined })
-  if (coinId === 'monero') {
-    return fetchJsonWithTimeout<T>(`${API_BASE}/monero${path}`, {
+  if (coinId === 'monero' || coinId === ALTBASE_COIN_ID) {
+    const url = `${API_BASE}/${coinId}${path}`
+    const init = {
       method,
       ...(method === 'POST'
         ? { headers: { 'Content-Type': 'application/json' }, body }
         : {}),
-    }, timeoutMs)
+    }
+    return coinId === ALTBASE_COIN_ID && path === '/tx/broadcast'
+      ? fetchJsonOnce<T>(url, init, timeoutMs)
+      : fetchJsonWithTimeout<T>(url, init, timeoutMs)
   }
   const key = `node ${priority ? 'priority' : 'background'} ${timeoutMs} ${coinId} ${method} ${path} ${body}`
   const pending = pendingRequests.get(key)
@@ -601,14 +634,20 @@ export const mapRawTxToTransaction = (
     return addr && !isOwnAddress(addr) ? sum + coinValueToUnits(o.value, decimals) : sum
   }, 0n)
 
+  const explicitFee = coinValueToUnits(raw.fee, decimals)
   let amountUnits: bigint
   if (type === 'outgoing') {
     // Prefer "sent to other parties" — that's what the user typed in the form.
     // Fall back to |net delta| when the raw tx is missing or all outputs went to self.
-    const selfSendAmount = hasOwnInput && valueToOthers === 0n && ownOutputs.length > 1
+    const selfSendAmount = hasOwnInput && valueToOthers === 0n
+      && ownOutputs.length > (coinId === ALTBASE_COIN_ID ? 0 : 1)
       ? coinValueToUnits(ownOutputs[0]?.value, decimals)
       : 0n
-    amountUnits = valueToOthers > 0n ? valueToOthers : (selfSendAmount > 0n ? selfSendAmount : (deltaUnits < 0n ? -deltaUnits : deltaUnits))
+    let netDebit = deltaUnits < 0n ? -deltaUnits : deltaUnits
+    // MWC reports debits inclusive of fees and omits the private recipient outputs.
+    if (coinId === 'mwc' && explicitFee <= netDebit) netDebit -= explicitFee
+    if (coinId === ALTBASE_COIN_ID && raw.status === 'failed') netDebit = 0n
+    amountUnits = valueToOthers > 0n ? valueToOthers : (selfSendAmount > 0n ? selfSendAmount : netDebit)
   } else {
     amountUnits = valueToSelf > 0n ? valueToSelf : (deltaUnits > 0n ? deltaUnits : 0n)
   }
@@ -632,7 +671,6 @@ export const mapRawTxToTransaction = (
   const vinValue = (raw.vin ?? []).reduce((sum, input) => sum + coinValueToUnits(input.value, decimals), 0n)
   const voutValue = (raw.vout ?? []).reduce((sum, output) => sum + coinValueToUnits(output.value, decimals), 0n)
   const inferredFee = vinValue > voutValue && voutValue > 0n ? vinValue - voutValue : 0n
-  const explicitFee = coinValueToUnits(raw.fee, decimals)
   const feeUnits = explicitFee > 0n ? explicitFee : inferredFee
   const fee = feeUnits > 0n ? fromBaseUnits(feeUnits, decimals) : undefined
 
@@ -679,6 +717,31 @@ export const mapHistoryResponseToTransactions = (
   walletAddresses: string[] = [address],
   tipHeight?: number,
 ): Transaction[] => {
+  if (Array.isArray(history.accountTransfers)) {
+    const decimal = /^\d{1,100}(?:\.\d{1,255})?$/
+    return history.accountTransfers.slice(0, 50).flatMap((row) => {
+      if (!row || typeof row.txid !== 'string' || !/^[a-z0-9]{32,100}$/i.test(row.txid)
+        || !['incoming', 'outgoing'].includes(row.type) || !['confirmed', 'failed', 'submitted', 'unknown'].includes(row.status)
+        || typeof row.amount !== 'string' || !decimal.test(row.amount)
+        || !Number.isSafeInteger(row.at) || row.at <= 0 || row.at > 8640000000000000
+        || ![row.from, row.to].every(value => typeof value === 'string' && /^[a-z0-9]{15,130}$/i.test(value))) return []
+      const owner = row.type === 'incoming' ? row.to : row.from
+      const own = /^0x[0-9a-f]{40}$/i.test(address) ? address.toLowerCase() === owner.toLowerCase() : address === owner
+      if (!own) return []
+      const txHash = normalizedTransactionHash(row.txid, coinId)
+      const status = row.status === 'submitted' || row.status === 'unknown' ? 'pending' : row.status
+      const blockHeight = Number.isSafeInteger(row.blockHeight) && row.blockHeight! > 0 ? row.blockHeight : undefined
+      const confirmations = status === 'pending' || status === 'failed' ? 0
+        : blockHeight !== undefined && tipHeight !== undefined ? Math.max(1, tipHeight - blockHeight + 1) : 1
+      const fee = typeof row.actualFee === 'string' && decimal.test(row.actualFee) ? row.actualFee : undefined
+      const asset = typeof row.asset === 'string' && /^[a-z0-9:]{1,130}$/i.test(row.asset) ? row.asset : undefined
+      const assetSymbol = asset && typeof row.symbol === 'string' && /^[^\s\u0000-\u001f]{1,24}$/u.test(row.symbol)
+        ? row.symbol : undefined
+      return [{ id: `${coinId}-${txHash}`, coinId, txHash, type: row.type, amount: row.amount, fee,
+        asset, assetSymbol, from: row.from, to: row.to, createdAt: new Date(row.at).toISOString(),
+        blockHeight, confirmations, status, broadcastUncertain: row.status === 'unknown' }]
+    })
+  }
   const hasPagedTxids = Array.isArray(history.txids)
   const pageTxids = new Set((history.txids ?? []).map((txid) => normalizedTransactionHash(txid, coinId)).filter(Boolean))
   const belongsToPage = (txid: string) => !hasPagedTxids || pageTxids.has(normalizedTransactionHash(txid, coinId))
@@ -812,7 +875,9 @@ export const coinApiService = {
       if(!local)throw new Error(response.coins[coinId].errors?.localWallet||'Local wallet is unavailable')
       return {...network,initialBlockDownload:local.initialBlockDownload}
     }
-    return getJson<CoinNetwork>(coinId, '/network', coinId === 'nonsense' ? 45_000 : 10_000)
+    const network = await getJson<CoinNetwork>(coinId, '/network', coinId === 'nonsense' ? 45_000 : 10_000)
+    requireAltbaseGenesis(coinId, network)
+    return network
   },
 
   /** Non-throwing version. */
@@ -828,6 +893,15 @@ export const coinApiService = {
 
   /** Balance in satoshis (gateway returns satoshis already). */
   async getBalance(coinId: string, address: string, options: { priority?: boolean } = {}): Promise<CoinBalance> {
+    if (coinId === ALTBASE_COIN_ID) {
+      const { coins } = await this.getWalletSnapshot({ coins: [{ coin: coinId, addresses: [address] }],
+        includeNetwork: true, includeBalances: true, includeHistory: false, expandAddresses: false,
+        forceBalances: options.priority }, options.priority ? INTERACTIVE_BALANCE_TIMEOUT_MS : 12_000)
+      const result = coins[coinId]
+      const balance = result?.balances[address] ?? result?.balances[address.toLowerCase()] ?? result?.walletBalance
+      if (!result?.network || !balance) throw new Error('Current Altbase balance could not be verified')
+      return balance
+    }
     if(isLocalWalletCoin(coinId)){
       const result=await readLocalWalletSnapshot(coinId,address,await this.getNetwork(coinId),{includeHistory:false})
       if(result.syncing||!result.balance)throw new Error('Local wallet scan is still in progress')
@@ -949,7 +1023,8 @@ export const coinApiService = {
     timeoutMs = 12_000,
     options: { force?: boolean } = {},
   ): Promise<AccountFeeEstimate> {
-    const cached = accountFeeCache.get(coinId)
+    const stored = accountFeeCache.get(coinId)
+    const cached = coinId !== ALTBASE_COIN_ID || stored?.value.genesisHash === altbaseNetwork.genesisHash ? stored : undefined
     if (!options.force && cached && cached.expiresAt > Date.now()) return cached.value
     const forceParam = options.force ? '&force=1' : ''
     const fallback = fallbackAccountFeeEstimate(coinId)
@@ -987,6 +1062,7 @@ export const coinApiService = {
     let response: { ok: true } & AccountFeeEstimate
     try {
       response = await getJson<{ ok: true } & AccountFeeEstimate>(coinId, `/fee/estimate?blocks=1${forceParam}`, timeoutMs)
+      requireAltbaseGenesis(coinId, response)
     } catch (error) {
       if (cached?.value) return cached.value
       throw error
@@ -1009,6 +1085,7 @@ export const coinApiService = {
       { from, to, value: options.valueWeiHex },
       INTERACTIVE_TRANSACTION_TIMEOUT_MS,
     )
+    requireAltbaseGenesis(coinId, response)
     return {
       from: response.from,
       to: response.to,
@@ -1023,7 +1100,9 @@ export const coinApiService = {
       maxPriorityFeePerGas: response.maxPriorityFeePerGas,
       transactionType: response.transactionType,
       chainId: response.chainId,
+      genesisHash: response.genesisHash,
       source: response.source,
+      estimatedGasUsed: response.estimatedGasUsed,
       targetTick: response.targetTick,
     }
   },
@@ -1052,6 +1131,11 @@ export const coinApiService = {
   },
 
   async getWalletSnapshot(request: WalletSnapshotRequest, timeoutMs = 0): Promise<WalletSnapshotResponse> {
+    const available = request.coins.filter(item => !coinModuleRegistry.isAwaitingNetwork(item.coin))
+    if (available.length !== request.coins.length) {
+      if (available.length === 0) return { prices: {}, pricesUpdatedAt: null, coins: {} }
+      request = { ...request, coins: available }
+    }
     const plugins = request.coins.filter(item => coinModuleRegistry.isPlugin(item.coin))
     if (plugins.length) {
       const readinessRevision = pluginReadiness.revision()
@@ -1124,13 +1208,19 @@ export const coinApiService = {
     }
 
     try {
-      const remoteRequest={...request,coins:request.coins.map(item=>isLocalWalletCoin(item.coin)?{...item,addresses:[]}:item)}
+      const needsAltbaseIdentity = request.coins.some(item => item.coin === ALTBASE_COIN_ID)
+      const remoteRequest={...request, ...(needsAltbaseIdentity ? { includeNetwork: true } : {}), coins:request.coins.map(item=>isLocalWalletCoin(item.coin)?{...item,addresses:[]}:item)}
       const response = await postGlobal<{ ok: true } & WalletSnapshotResponse>('/wallet/snapshot', remoteRequest, timeoutMs)
       await mergeLocalWalletSnapshots(request,response)
       const value = {
         prices: response.prices ?? {},
         pricesUpdatedAt: response.pricesUpdatedAt ?? null,
         coins: response.coins ?? {},
+      }
+      const altbase = value.coins[ALTBASE_COIN_ID]
+      if (altbase && altbase.network?.genesisHash !== altbaseNetwork.genesisHash) {
+        value.coins[ALTBASE_COIN_ID] = { coin: ALTBASE_COIN_ID, network: null, balances: {}, histories: {},
+          errors: { network: 'Altbase genesis block could not be verified' } }
       }
       if (logsQuai) quaiDebugLog('api.walletSnapshot.response', { summary: summarizeQuaiSnapshot(value) })
       if (logsPearl) coinDebugLog('pearl', 'api.walletSnapshot.response', { summary: summarizePearlSnapshot(value) })
@@ -1165,7 +1255,7 @@ export const coinApiService = {
     const r = await postPriorityJson<{ ok: true; txid?: string; result?: { txid?: string } }>(
       coinId,
       '/tx/broadcast',
-      { hex },
+      coinId === ALTBASE_COIN_ID ? { hex, genesisHash: altbaseNetwork.genesisHash } : { hex },
       INTERACTIVE_TRANSACTION_TIMEOUT_MS,
     )
     const txid = r.txid ?? r.result?.txid
@@ -1187,6 +1277,16 @@ export const coinApiService = {
     limit = 25,
     offset = 0,
   ): Promise<Transaction[]> {
+    if (coinId === ALTBASE_COIN_ID) {
+      const { coins } = await this.getWalletSnapshot({ coins: [{ coin: coinId, addresses: [address] }],
+        includeNetwork: true, includeBalances: false, includeHistory: true, expandAddresses: false,
+        historyLimit: limit, historyOffset: offset }, 12_000)
+      const snapshot = coins[coinId]
+      const history = snapshot?.histories[address] ?? snapshot?.histories[address.toLowerCase()]
+      if (!snapshot?.network || !history || snapshot.errors?.history) throw new Error('Altbase history could not be verified')
+      requireAltbaseGenesis(coinId, snapshot.network)
+      return mapHistoryResponseToTransactions(history, coinId, address, satsPerCoin, [address], snapshot.network.blocks)
+    }
     if(isLocalWalletCoin(coinId)){
       const network=await this.getNetwork(coinId)
       const local=await readLocalWalletSnapshot(coinId,address,network,{historyLimit:limit,historyOffset:offset})

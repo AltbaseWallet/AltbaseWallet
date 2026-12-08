@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, Eye, EyeOff, Star } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff, Pin, Star } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Coin } from '../../types/coin'
 import { formatAmount, formatUsd, formatUsdPrice } from '../../utils/formatAmount'
@@ -28,6 +28,7 @@ export function CoinRow({ coin, compact, onFavorite, onHide, onSelect }: CoinRow
   const labels = useAccountLabels()
   const [tokensOpen, setTokensOpen] = useState(false)
   const hasTokens = isAccountModule(coin.id)
+  const awaitingNetwork = coin.status === 'awaiting-network'
 
   return (
     <div data-coin-row={coin.id} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-lg border border-white/10 px-3 py-3 transition md:grid-cols-[1.4fr_1fr_1fr_auto] md:gap-4 ${
@@ -49,8 +50,12 @@ export function CoinRow({ coin, compact, onFavorite, onHide, onSelect }: CoinRow
       </Link>
 
       <div className="order-3 col-span-2 flex min-w-0 items-end justify-between gap-3 border-t border-white/10 pt-2 md:order-none md:col-span-1 md:block md:border-0 md:pt-0">
-        <p className="min-w-0 truncate text-sm font-semibold text-white">{hideBalances ? '••••' : display.hideZero ? '—' : formatAmount(coin.balance, coin.ticker)}</p>
-        <p className="shrink-0 text-xs text-slate-500">{hideBalances ? '••••' : display.unverified ? t('balanceNotCurrent') : formatUsd(coin.fiatValue)}</p>
+        <p data-coin-balance className="min-w-0 truncate text-sm font-semibold text-white">{hideBalances ? '••••' : display.hideZero ? '—' : formatAmount(coin.balance, coin.ticker)}</p>
+        {awaitingNetwork ? (
+          <p className="shrink-0 text-xs text-slate-500 md:hidden">{t('coinStatusAwaitingNetwork')}</p>
+        ) : (
+          <p className="shrink-0 text-xs text-slate-500">{hideBalances ? '••••' : display.unverified ? t('balanceNotCurrent') : formatUsd(coin.fiatValue)}</p>
+        )}
       </div>
 
       <CoinStatusBadge status={display.status} recoveryProgress={coin.recoveryProgress} walletScanPercent={coin.walletScanPercent} className="hidden md:order-none md:inline-flex" />
@@ -72,7 +77,12 @@ export function CoinRow({ coin, compact, onFavorite, onHide, onSelect }: CoinRow
             <ChevronDown size={18} className={`transition-transform ${tokensOpen ? 'rotate-180' : ''}`} />
           </Button>
         )}
-        {onFavorite && (
+        {coin.pinned && (
+          <span className="grid h-9 w-9 place-items-center text-slate-400" role="img" aria-label={t('coinPinned')} title={t('coinPinned')}>
+            <Pin size={16} aria-hidden="true" />
+          </span>
+        )}
+        {onFavorite && !coin.pinned && (
           <Button
             type="button"
             variant="ghost"
@@ -85,7 +95,7 @@ export function CoinRow({ coin, compact, onFavorite, onHide, onSelect }: CoinRow
             <Star size={17} className={coin.favorite ? 'fill-amber-300 text-amber-300' : ''} />
           </Button>
         )}
-        {onHide && (
+        {onHide && !coin.pinned && (
           <Button
             type="button"
             variant="ghost"

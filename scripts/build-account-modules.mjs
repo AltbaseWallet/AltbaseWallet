@@ -4,7 +4,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 const require = createRequire(import.meta.url)
 const { NETWORKS } = require('../modules/account-common/networks.cjs')
-const version = '0.1.6'
+const version = '0.1.8'
 const includeDarwin = process.argv.includes('--macos')
 const packageOnly = process.argv.includes('--package-only')
 const { compileJavascriptModule } = require('./compile-javascript-module.cjs')

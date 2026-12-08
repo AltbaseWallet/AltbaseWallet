@@ -5,6 +5,7 @@ import { useSettingsStore } from '../../store/settingsStore'
 import { formatUsd } from '../../utils/formatAmount'
 import { useT } from '../../utils/i18n'
 import { portfolioValuation } from '../../utils/portfolioValuation'
+import { AppUpdateNotice } from '../wallet/AppUpdateNotice'
 
 export function Header() {
   const t = useT()
@@ -21,6 +22,7 @@ export function Header() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+          <AppUpdateNotice />
           <Button
             type="button"
             variant="secondary"

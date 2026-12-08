@@ -9,8 +9,26 @@ export type AccountInventory = { network: string; owner: string; updating: boole
 export type TransferPreview = { planId: string; expiresAt: number; network: string; owner: string; to: string; asset: string | null;
   symbol: string; amount: string; fee: string; rent: string; nativeRequired: string; feeSymbol: string }
 export const isAccountModule = (id: string) => coinModuleRegistry.descriptor(id)?.capabilities.includes('assets') === true
+const legacyTransferErrorCodes: Record<string, string> = {
+  'Transfer preview expired. Prepare and review it again.': 'TRANSFER_EXPIRED',
+  'Transfer could not be signed. Nothing was submitted.': 'TRANSFER_NOT_SUBMITTED',
+  'Could not save the transfer checkpoint. Nothing was submitted.': 'TRANSFER_NOT_SUBMITTED',
+}
+export class AccountRequestError extends Error {
+  readonly code?: string
+
+  constructor(message: string, code?: string) {
+    super(message)
+    this.code = code
+  }
+}
 export async function accountRequest<T>(coin: string, method: string, params: Record<string, unknown>): Promise<T> {
-  const result = await pluginService.request<T & { error?: string }>(coin, method, params)
-  if (result?.error) throw new Error(result.error)
+  const result = await pluginService.request<T & { error?: string; errorCode?: string }>(coin, method, params)
+  if (result?.error) {
+    const code = result.errorCode ?? (method === 'send' && Object.hasOwn(legacyTransferErrorCodes, result.error)
+      ? legacyTransferErrorCodes[result.error]
+      : undefined)
+    throw new AccountRequestError(result.error, code)
+  }
   return result
 }

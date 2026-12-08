@@ -7,6 +7,7 @@ import { Input } from '../../components/ui/Input'
 import { QRCodeBox } from '../../components/ui/QRCodeBox'
 import { Toast } from '../../components/ui/Toast'
 import { CoinIcon } from '../../components/wallet/CoinIcon'
+import { AwaitingNetworkCard } from '../../components/wallet/AwaitingNetworkCard'
 import { TransactionRow } from '../../components/wallet/TransactionRow'
 import { walletService } from '../../services/walletService'
 import type { PrivacyCoin } from '../../services/privacyWalletService'
@@ -34,6 +35,7 @@ export default function CoinDetails() {
   const [rescanError, setRescanError] = useState('')
   const txPageSize = 8
   const coin = coins.find((item) => item.id === coinId)
+  const awaitingNetwork = coin?.status === 'awaiting-network'
   const display = usePrivacyBalanceDisplay(coin)
   const effectiveAddress = coin ? walletService.getWalletAddresses()[coin.id] ?? coin.address : ''
   const privacyCoin = isPrivacyCoin(coin)
@@ -46,6 +48,7 @@ export default function CoinDetails() {
   // Load this coin's first page fast, then pull the FULL history for every coin
   // in the background so pagination is purely client-side and nothing vanishes.
   useEffect(() => {
+    if (awaitingNetwork) return
     window.setTimeout(() => setTxPage(1), 0)
     void loadTransactions({
       page: 1,
@@ -62,7 +65,7 @@ export default function CoinDetails() {
       })
     })
     void loadAllTransactions()
-  }, [coinId, loadCoins, loadTransactions, loadAllTransactions])
+  }, [coinId, awaitingNetwork, loadCoins, loadTransactions, loadAllTransactions])
 
   useEffect(() => {
     window.setTimeout(() => {
@@ -83,7 +86,7 @@ export default function CoinDetails() {
   // refresh slow. This targeted poll is intentionally serialized and never
   // requests the all-coin snapshot.
   useEffect(() => {
-    if (!coinId) return undefined
+    if (!coinId || awaitingNetwork) return undefined
 
     let stopped = false
     let inFlight = false
@@ -121,7 +124,7 @@ export default function CoinDetails() {
       window.clearInterval(interval)
       document.removeEventListener('visibilitychange', refreshWhenVisible)
     }
-  }, [coinId, loadCoins, loadTransactions])
+  }, [coinId, awaitingNetwork, loadCoins, loadTransactions])
 
   const goTxPage = (nextPage: number) => setTxPage(Math.max(1, nextPage))
 
@@ -160,6 +163,7 @@ export default function CoinDetails() {
   }
 
   if (!coin) return <Card>{t('coinNotFound')}</Card>
+  if (awaitingNetwork) return <AwaitingNetworkCard coin={coin} />
 
   return (
     <div className="space-y-6">

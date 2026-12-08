@@ -1,18 +1,7 @@
-# Source export review
+# Altbase Wallet 0.1.16 source export
 
-This populated export contains the public source for Altbase Wallet 0.1.13 and
-its separate coin/feature repositories. Git history, profiles, credentials,
-application packages, local diagnostics and generated application/module
-binaries are excluded. Pinned vendor dependency packages and their licenses
-are retained because package.json resolves them locally.
+This export contains the public wallet source and the source of its separate coin and feature modules. Altbase Coin (ALTB) is integrated into the wallet as a core part of the Altbase ecosystem.
 
-The protected wallet implementation and source copies are excluded before
-file access. New upload operations never include them or delete existing
-protected remote entries. Supply the owner-maintained implementation locally
-when building a source export that omits it. Existing protected remote files
-remain unchanged in their current repository.
+Generated application packages, credentials, wallet profiles and locally maintained private source are outside this export. The pinned development dependency packages in `vendor` are retained for reproducible builds.
 
-Each entry in GITHUB-REPOSITORIES.json is published to its own repository.
-The parent repository records module commit pins rather than module contents.
-See CHANGELOG.md for the complete English release notes and README.md for
-platform runtime staging and compilation requirements.
+The main repository uses Git submodules for coin packages, Mining, the native host and SDK. The workspace export contains those source directories for review. See `CHANGELOG.md` for release changes and `README.md` for build requirements.

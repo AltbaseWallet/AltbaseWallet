@@ -33,8 +33,8 @@ add(product, 'Property', Id='ARPNOMODIFY', Value='1')
 saved_directory = add(product, 'Property', Id='INSTALLFOLDER', Secure='yes')
 add(saved_directory, 'RegistrySearch', Id='PreviousInstallDirectory', Root='HKCU',
     Key='Software\\Altbase\\Wallet', Name='InstallDirectory', Type='raw', Win64='yes')
-add(product, 'Icon', Id='AltbaseIcon', SourceFile=str(root/'build/icon.ico'))
-add(product, 'Property', Id='ARPPRODUCTICON', Value='AltbaseIcon')
+add(product, 'Icon', Id='AltbaseIcon.ico', SourceFile=str(root/'build/icon.ico'))
+add(product, 'Property', Id='ARPPRODUCTICON', Value='AltbaseIcon.ico')
 condition = add(product, 'Condition', Message='A 64-bit Windows installation is required.')
 condition.text = 'VersionNT64'
 
@@ -73,9 +73,9 @@ for file in sorted(app.rglob('*')):
     files.append(relative.as_posix())
     if relative.as_posix() == package['productName']+'.exe':
         add(component, 'Shortcut', Id='DesktopShortcut', Directory='DesktopFolder',
-            Name=package['productName'], Target='[#'+file_id+']', WorkingDirectory='INSTALLFOLDER', Icon='AltbaseIcon')
+            Name=package['productName'], Target='[#'+file_id+']', WorkingDirectory='INSTALLFOLDER')
         add(component, 'Shortcut', Id='StartMenuShortcut', Directory='AltbaseMenuFolder',
-            Name=package['productName'], Target='[#'+file_id+']', WorkingDirectory='INSTALLFOLDER', Icon='AltbaseIcon')
+            Name=package['productName'], Target='[#'+file_id+']', WorkingDirectory='INSTALLFOLDER')
         shortcut_component = add(menu_folder, 'Component', Id='MenuCleanup', Win64='yes', Guid=str(uuid.uuid5(uuid.UUID('6269a41c-b41d-598d-a2c1-ed9946ce1ca0'), 'menu-cleanup')).upper())
         add(shortcut_component, 'RegistryValue', Root='HKCU', Key='Software\\Altbase\\Wallet', Name='InstallDirectory', Value='[INSTALLFOLDER]', Type='string', KeyPath='yes')
         add(shortcut_component, 'RemoveFolder', Id='RemoveStartMenuFolder', On='uninstall')

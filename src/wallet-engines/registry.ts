@@ -6,6 +6,7 @@ import nexaEngine from '../../modules/nexa/frontend/engine'
 import type { Coin } from '../types/coin'
 import { coinModuleRegistry } from '../coin-modules'
 import { quaiEngine } from './account/quaiEngine'
+import { altbaseEngine } from './account/altbaseEngine'
 import { xgrEngine } from './account/xgrEngine'
 import { qubicEngine } from './account/qubicEngine'
 import { ckbEngine } from './cell/ckbEngine'
@@ -23,6 +24,7 @@ const engineForCoin = (coin?: Pick<Coin, 'walletEngine'> | null): WalletEngine =
   if (coin?.walletEngine === 'zcash-utxo') return zcashEngine
   if (coin?.walletEngine === 'nexa-utxo') return nexaEngine
   if (coin?.walletEngine === 'quai-account') return quaiEngine
+  if (coin?.walletEngine === 'altbase-account') return altbaseEngine
   if (coin?.walletEngine === 'xgr-account') return xgrEngine
   if (coin?.walletEngine === 'qubic-account') return qubicEngine
   if (coin?.walletEngine === 'kaspa-utxo') return kaspaEngine
@@ -62,4 +64,4 @@ export const walletEngineRegistry = {
 }
 
 export type { WalletEngine, WalletEngineKind, WalletFeeEstimate, WalletMaxSendResult, WalletSendParams, WalletSendResult } from './types'
-export { PRIVACY_AUTO_FEES, privacyFeeForCoin } from './privacy/privacyEngine'
+export { PRIVACY_AUTO_FEES, privacyFeeForCoin, privacyMinimumFeeForCoin } from './privacy/privacyEngine'

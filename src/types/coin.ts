@@ -1,6 +1,6 @@
 import type { CoinCryptoParams } from './crypto'
 
-export type CoinStatus = 'active' | 'syncing' | 'preparing' | 'recovering' | 'offline' | 'maintenance'
+export type CoinStatus = 'active' | 'syncing' | 'preparing' | 'recovering' | 'offline' | 'maintenance' | 'awaiting-network'
 export type CoinWalletEngine =
   | 'plugin'
   | 'bitcoin-utxo'
@@ -13,6 +13,7 @@ export type CoinWalletEngine =
   | 'epic-light'
   | 'monero-light'
   | 'quai-account'
+  | 'altbase-account'
   | 'xgr-account'
   | 'qubic-account'
   | 'kaspa-utxo'
@@ -43,6 +44,7 @@ export type Coin = {
   status: CoinStatus
   enabled: boolean
   favorite: boolean
+  pinned?: boolean
   explorerUrl?: string
   networkId: string
   /** Whether this coin supports memo / destination tag fields on sends */

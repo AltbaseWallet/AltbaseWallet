@@ -7,6 +7,8 @@ export type Transaction = {
   type: TransactionType
   amount: string
   fee?: string
+  asset?: string
+  assetSymbol?: string
   status: TransactionStatus
   txHash: string
   from?: string

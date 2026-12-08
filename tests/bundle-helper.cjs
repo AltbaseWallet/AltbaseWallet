@@ -12,7 +12,7 @@ exports.bundle = async (entry, mocks, globals = {}) => {
         ? `export default globalThis.__mock[${JSON.stringify(id.slice(6))}].default;`
         : `export const ${name}=globalThis.__mock[${JSON.stringify(id.slice(6))}][${JSON.stringify(name)}];`).join('\n') },
     }] })
-  const { output } = await build.generate({ format: 'cjs' }); await build.close()
+  const { output } = await build.generate({ format: 'cjs', codeSplitting: false }); await build.close()
   const exp = {}, context = { exports: exp, module: { exports: exp }, console, TextEncoder, TextDecoder, Error, TypeError, RangeError,
     setTimeout, clearTimeout, Map, Set, Uint8Array, __mock: mocks, ...globals }
   vm.runInNewContext(output[0].code, context)

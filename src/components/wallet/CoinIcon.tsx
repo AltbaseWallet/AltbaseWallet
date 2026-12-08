@@ -1,5 +1,7 @@
 import { clsx } from 'clsx'
 import { coinModuleRegistry } from '../../coin-modules'
+import { ALTBASE_COIN_ID } from '../../builtin-coins/altbase'
+import altbaseLogoUrl from '../../assets/logo.png'
 
 /** Fallback gradients for tickers that don't have a bundled PNG (e.g. BMC). */
 const FALLBACK_GRADIENTS: Record<string, string> = {
@@ -16,7 +18,8 @@ const FALLBACK_GRADIENTS: Record<string, string> = {
 
 export function CoinIcon({ ticker, coinId, className }: { ticker: string; coinId?: string; className?: string }) {
   const normalizedTicker = ticker.toUpperCase()
-  const logo = (coinId ? coinModuleRegistry.get(coinId) : coinModuleRegistry.all().find(m => m.coin.ticker === normalizedTicker))?.coin.iconUrl
+  const module = coinId ? coinModuleRegistry.get(coinId) : coinModuleRegistry.all().find(m => m.coin.ticker === normalizedTicker)
+  const logo = module?.id === ALTBASE_COIN_ID ? altbaseLogoUrl : module?.coin.iconUrl
   if (logo) {
     return (
       <span className={clsx('grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-white/5', className)}>

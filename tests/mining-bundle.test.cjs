@@ -15,11 +15,20 @@ test('mining installer code and installed code both stay inside the common modul
   await manager.cacheBundledPackage(source)
   assert.equal(manager.bundledRoot(), bundledModuleRoot)
   assert.equal(await manager.isInstalled(), false)
+  await assert.rejects(manager.requestAltbaseCpu('status'), /not installed/)
   const result = await manager.install()
   assert.equal(result.installed, true)
   assert.equal(manager.installedRoot, path.join(modulesRoot, 'mining'))
   assert.ok(manager.dataRoot.startsWith(path.join(root, 'profile') + path.sep))
   assert.equal((await manager.verifyPackage(bundledModuleRoot)).version, result.installedVersion)
+  const manifest = await manager.manifest()
+  assert(manifest.files.some(file => file.path === 'dist/src/altbase-cpu-worker.cjs'))
+  t.mock.method(global, 'fetch', async () => Response.json({
+    coin: 'altbase', ...require('../ops/backend/altbaseNetwork.json'), status: 'paused', stratum: [],
+  }))
+  assert.equal((await manager.requestAltbaseCpu('status')).poolStatus, 'paused')
+  assert.equal((await manager.remove({ preserveData: true })).installed, false)
+  await assert.rejects(manager.requestAltbaseCpu('status'), /not installed/)
 })
 
 function fixture(t) {
@@ -76,7 +85,7 @@ test('an independently modified mining module installs and loads in packaged mod
   assert.equal((await manager.runtime()).independentForkFixture, true)
   assert.equal((await manager.verify()).ok, true)
   assert.equal(await manager.frontendPath(), path.join(manager.installedRoot, descriptor.frontend))
-  assert.equal((await manager.ensureInstalledBundleIsCurrent()).installed, true)
+  assert.equal((await manager.status()).installed, true)
 })
 
 test('remote mining discovery and atomic update accept an unsigned fork and preserve miner data', async t => {

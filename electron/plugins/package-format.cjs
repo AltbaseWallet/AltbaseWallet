@@ -4,7 +4,7 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 const zlib = require('node:zlib')
 const { Transform } = require('node:stream')
-const { pipeline } = require('node:stream/promises')
+const { finished, pipeline } = require('node:stream/promises')
 const tar = require('tar')
 const semver = require('semver')
 const { manifest, inside, protectedName } = require('./manifest.cjs')
@@ -51,15 +51,18 @@ async function extractPackage(archive, destination, expected) {
     }
     if (entry.type === 'File' && [...entries.keys()].some(p => p.startsWith(name + '/'))) throw Error('Archive directory conflicts with a file')
     entries.set(name, entry.type)
-    entry.resume()
   }
   const bound = new Transform({ transform(chunk, encoding, next) {
     expanded += chunk.length
     next(expanded > LIMITS.expanded ? Error('Expanded module archive is too large') : null, chunk)
   } })
-  const parser = tar.t({ strict: true, maxMetaEntrySize: LIMITS.manifest,
-    onReadEntry(entry) { try { inspect(entry) } catch (error) { parser.abort(error) } } })
-  await pipeline(fs.createReadStream(archive), zlib.createGunzip(), bound, parser)
+  await pipeline(fs.createReadStream(archive), zlib.createGunzip(), bound, async input => {
+    // The parser stops at the tar end marker. Drain through gzip's trailer
+    // so the checksum and expanded size limit still cover the whole input.
+    await tar.t({ input: input.iterator({ destroyOnReturn: false }), strict: true,
+      maxMetaEntrySize: LIMITS.manifest, onEntry: inspect })
+    await finished(input.resume(), { cleanup: true })
+  })
   if (!entries.has('bundle.json')) throw Error('Module archive has no bundle manifest')
   if (fs.existsSync(destination)) throw Error('Module extraction directory already exists')
   fs.mkdirSync(destination, { recursive: true, mode: 0o700 })
