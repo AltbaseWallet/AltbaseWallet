@@ -1,6 +1,6 @@
 # Altbase Wallet
 
-Altbase Wallet, developed in this working directory with runtime coin discovery. The directory name does not name a separate product. A new coin can be installed as a native library or a JavaScript package without changing or rebuilding the wallet.
+Altbase Wallet supports coin modules installed as native libraries or JavaScript packages. You can add a coin without rebuilding the wallet.
 
 Current version **0.1.16** introduces **Altbase Coin (ALTB)**, a core part of the Altbase ecosystem. ALTB is built into the wallet and pinned at the top of the portfolio. The optional Mining module provides SHA-256d CPU mining through the Altbase pool. See the [changelog](CHANGELOG.md), [account module documentation](docs/ACCOUNT-MODULES-2026-09-26.md) and [backend module delivery](docs/MODULE-DELIVERY.md).
 
@@ -8,22 +8,28 @@ The [October 4 audit](docs/AUDIT-2026-10-04.md) records the current MAX, account
 
 Each coin module implements its connection to a local node, remote node or backend. Installing a module does not automatically add a chain to an existing backend.
 
-## Run the local builds
+## Install Altbase Wallet
 
-On Windows x64, extract `Altbase-Wallet-Windows-v0.1.16.zip` and run the MSI inside it. The installer uses the existing wallet profile when upgrading.
+Download your platform package from the [Altbase Wallet 0.1.16 release](https://github.com/AltbaseWallet/AltbaseWallet/releases/tag/v0.1.16).
 
-On Linux x64, make `Altbase-Wallet-Linux-x64-v0.1.16.AppImage` executable and launch it. On macOS, extract the universal ZIP and move **Altbase Wallet.app** to a writable Applications folder.
+### Windows x64
 
-Linux:
+Extract the Windows ZIP and run the MSI inside it. The installer uses your existing wallet profile when upgrading.
+
+### Linux x64
+
+Open a terminal in the folder where you downloaded the AppImage. Make the file executable and launch it.
 
 ```sh
-cd /home/user/Documents/AltbaseFullNode
-./artifacts/linux-unpacked/altcoinwallet
+chmod +x Altbase-Wallet-Linux-x64-v0.1.16.AppImage
+./Altbase-Wallet-Linux-x64-v0.1.16.AppImage
 ```
 
-The executable and its entire `linux-unpacked` directory belong together. The source checkout can also run with `npm start` after `npm run build`.
+See the [Linux sandbox requirements](build/LINUX-SANDBOX.txt) for systems that restrict unprivileged user namespaces.
 
-The portable Linux launcher configures an existing root-owned Chromium sandbox helper automatically, or uses the user-namespace sandbox when supported. Normal packaged launch checks do not pass `--no-sandbox`. No system policy is changed. Hosts with restricted user namespaces and no installed SUID helper need administrator setup as described in `build/LINUX-SANDBOX.txt` (also included in the package).
+### macOS (Intel and Apple Silicon)
+
+Extract the universal ZIP and move **Altbase Wallet.app** to a writable Applications folder. Open the app from there.
 
 ## Install a new coin
 
@@ -51,7 +57,7 @@ Installed native/JavaScript modules execute trusted code under the user's accoun
 
 ## Build and verify
 
-Dependencies are present in this local checkout. A new checkout requires `npm ci` and C++17 tooling. Linux builds are pinned to one CPU; `ALTBASE_BUILD_CPU` may select a different **single CPU**. Compilation tasks and tests run sequentially.
+From a source checkout, install dependencies with `npm ci` and use a C++17 toolchain. Linux builds are pinned to one CPU; `ALTBASE_BUILD_CPU` may select a different **single CPU**. Compilation tasks and tests run sequentially.
 
 The checked-in `vendor/elliptic-6.6.1+altbase.1.tgz` supplies a minimal local RFC 6979 nonce-length correction through npm overrides. Its source, MIT license and patch explanation are beside it. `npm run build` regenerates the coin SDK bundles before building the frontend so dependency corrections cannot leave stale SDK code in the application.
 
@@ -97,7 +103,7 @@ See [the plugin API](docs/PLUGIN-API.md) for development and [the current audit 
 
 ## Release updates and source repositories
 
-The wallet checks `https://api.altbase.io/api/v1/app/update` for a newer release. Open the update arrow and select **Update** to download from the official GitHub release. The wallet checks the package size and SHA-256 digest before staging it. Close the wallet to apply the update, then reopen it. The in-app installer supports Windows MSI installations, Linux AppImages and writable unpacked Linux and macOS installations.
+The wallet checks `https://api.altbase.io/api/v1/app/update` for a newer release. Open the update arrow and select **Update** to download from the official GitHub release. The wallet checks the package size and SHA-256 digest before staging it. Close the wallet to apply the update, then reopen it. For this release, the in-app installer supports Windows MSI installations, Linux AppImages and writable macOS app installations.
 
 Every coin and feature module remains in its own repository; the main repository pins them as Git submodules. `GITHUB-REPOSITORIES.json` records the source directories and repositories. Use `git clone --recurse-submodules https://github.com/AltbaseWallet/AltbaseWallet.git` for a complete checkout. A populated local export already includes its public module source. The local protected vault implementation is required for a fresh vault compilation; it is never substituted or included in new uploads.
 
