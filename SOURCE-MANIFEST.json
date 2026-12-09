@@ -1,6 +1,6 @@
 {
-  "at": "2026-12-09T17:31:20.712748+00:00",
-  "version": "0.1.17",
+  "at": "2026-12-09T18:56:42.817815+00:00",
+  "version": "0.1.18",
   "protectedSourceIncluded": false,
   "credentialScanPassed": true,
   "files": [
@@ -26,8 +26,8 @@
     },
     {
       "file": "CHANGELOG.md",
-      "size": 10723,
-      "sha256": "9d710b41c366312aba0e8a2c43101fd25c5a9214d6c605b7300eb013fcfb6e18"
+      "size": 10804,
+      "sha256": "cc2d918c62fff960ed4b95a36f7f8604652702d33b1258a240c51e1e38a25129"
     },
     {
       "file": "GITHUB-REPOSITORIES.json",
@@ -42,7 +42,7 @@
     {
       "file": "SOURCE-REVIEW.md",
       "size": 690,
-      "sha256": "9429c9d08f02b140a4fd2d6512208805e23620a1c904ab7b481f98480878f490"
+      "sha256": "0631e586b26af1fd2bf4fce70861e69be44057b25eaa2e1d6b071f03e46051a4"
     },
     {
       "file": "build/LINUX-SANDBOX.txt",
@@ -3072,12 +3072,12 @@
     {
       "file": "package-lock.json",
       "size": 355308,
-      "sha256": "ef5bf2ef7c18faa4c1749b455260e698a25310d8eb2676c9d11293b046f80203"
+      "sha256": "3c9bfa2165caf9c235a7056520a4a3abbd9af05fb1782b1683e724bfe2fe9d7b"
     },
     {
       "file": "package.json",
       "size": 6000,
-      "sha256": "b5dae033bb0c8e0387c00e6ee32cc500dc63f795b876a1999e217f87c2931536"
+      "sha256": "fa7a4842197a00e7ce9c4547dfc7088309a7263aba642fa437fe586fe0f4153f"
     },
     {
       "file": "plugin-sdk/altbase_plugin.h",
@@ -3986,8 +3986,8 @@
     },
     {
       "file": "src/pages/RestoreWallet/RestoreWallet.tsx",
-      "size": 5782,
-      "sha256": "b1e5c2fbe847897bcd6c99c4dd56a658306fccef64ad815883e000962c844fc2"
+      "size": 4986,
+      "sha256": "ce9d98cbbbe7aace9d06824557f596038d4e72f2e94b62fcb221dc65792dca93"
     },
     {
       "file": "src/pages/Send/AccountSend.tsx",
@@ -4126,8 +4126,8 @@
     },
     {
       "file": "src/services/privacyBirthService.ts",
-      "size": 9314,
-      "sha256": "a5da3a5183c6d82fd81438e8b1b0dd8cfa47f2d2919edf64be57f2a4f399ff92"
+      "size": 9145,
+      "sha256": "8c191243ce0658c96bc3b3c9d1ff297bcae3d303de9cae5cb25f015b3267b441"
     },
     {
       "file": "src/services/privacyCacheService.ts",
@@ -4171,8 +4171,8 @@
     },
     {
       "file": "src/services/walletService.ts",
-      "size": 21868,
-      "sha256": "9bb98ee421cf02a1d4f3841a70589e8828f10ffe5e1e995c748e1266784ec92b"
+      "size": 21656,
+      "sha256": "67906745bf32dd54e758944aadd201904dfd70f3f13b40af20af7f843b0fd106"
     },
     {
       "file": "src/services/walletSnapshotService.ts",
@@ -4186,8 +4186,8 @@
     },
     {
       "file": "src/store/authStore.ts",
-      "size": 8611,
-      "sha256": "9a49d0b02619ed3fdd7e4ce627c6aa0d88b1dac52bc4d45a4650a5efa697d7d3"
+      "size": 8585,
+      "sha256": "868bdd4106628a4d120a36c2b5581da28934af0963f06cc790974202d968088a"
     },
     {
       "file": "src/store/coinStore.ts",
@@ -4321,8 +4321,8 @@
     },
     {
       "file": "src/utils/i18n.ts",
-      "size": 108484,
-      "sha256": "2f0b5b37282d65905f655f6ca060dfef777428bcc0b21e22e5905ff9a32d547f"
+      "size": 107265,
+      "sha256": "01436151eefc8dfe2ec9546647078d16f25c9b7091445e8a09212bbd7ec9f26c"
     },
     {
       "file": "src/utils/nonsenseMaxPlan.ts",
@@ -4886,8 +4886,8 @@
     },
     {
       "file": "tests/zano-birth-date.test.cjs",
-      "size": 3131,
-      "sha256": "383e67124a48b9371a3b7cfc25f01bec5efa64c45916e2ce953ed90ca25565fe"
+      "size": 3379,
+      "sha256": "2e73dc6502701b71a0102621ba9a27cb9e417b9b87fd876ec7714554c1f5a389"
     },
     {
       "file": "tests/zano-recovery-history.test.cjs",

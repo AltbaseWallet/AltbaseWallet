@@ -2,14 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { Input } from '../../components/ui/Input'
 import { PasswordInput } from '../../components/ui/PasswordInput'
 import { SeedNoShareConfirm } from '../../components/wallet/SeedConfirmToggle'
 import { SeedPhraseGridInput } from '../../components/wallet/SeedPhraseGridInput'
 import { WalletLoadProgressView } from '../../components/wallet/WalletLoadProgress'
 import { useAuthStore } from '../../store/authStore'
 import { walletService } from '../../services/walletService'
-import { isValidWalletCreationDate } from '../../services/privacyBirthService'
 import type { WalletLoadProgress } from '../../types/walletLoadProgress'
 import { passwordPairSchema, passwordValidationKeys } from '../../utils/validatePassword'
 import { validateSeedPhrase } from '../../utils/validateSeedPhrase'
@@ -22,9 +20,8 @@ export default function RestoreWallet() {
   const [seedPhrase, setSeedPhrase] = useState('')
   const [password, setPassword] = useState('')
   const [repeatPassword, setRepeatPassword] = useState('')
-  const [walletCreatedAt, setWalletCreatedAt] = useState('')
   const [understood, setUnderstood] = useState(false)
-  const [errors, setErrors] = useState<{ seedPhrase?: string; password?: string; repeatPassword?: string; walletCreatedAt?: string; form?: string }>({})
+  const [errors, setErrors] = useState<{ seedPhrase?: string; password?: string; repeatPassword?: string; form?: string }>({})
   const [submitting, setSubmitting] = useState(false)
   const [loadProgress, setLoadProgress] = useState<WalletLoadProgress | null>(null)
   const submittingRef = useRef(false)
@@ -41,7 +38,6 @@ export default function RestoreWallet() {
     const nextErrors: typeof errors = {}
     const seed = validateSeedPhrase(seedPhrase)
     if (!seed.ok) nextErrors.seedPhrase = t('seed12Required')
-    if (walletCreatedAt && !isValidWalletCreationDate(walletCreatedAt)) nextErrors.walletCreatedAt = t('walletCreationDateInvalid')
 
     const passwordResult = passwordPairSchema.safeParse({ password, repeatPassword })
     if (!passwordResult.success) {
@@ -61,7 +57,7 @@ export default function RestoreWallet() {
     setLoadProgress(null)
     setErrors({})
     try {
-      await restoreWallet(seedPhrase, password, setLoadProgress, { seedSafetyAcknowledged: understood, walletCreatedAt: walletCreatedAt || undefined })
+      await restoreWallet(seedPhrase, password, setLoadProgress, { seedSafetyAcknowledged: understood })
       navigate('/app')
     } catch (error) {
       setLoadProgress(null)
@@ -79,16 +75,6 @@ export default function RestoreWallet() {
         <p className="mt-2 text-sm text-slate-400">{t('restoreNote')}</p>
         <form className="mt-6 space-y-5" onSubmit={onSubmit}>
           <SeedPhraseGridInput value={seedPhrase} onChange={setSeedPhrase} error={errors.seedPhrase} />
-          <Input
-            label={t('zanoWalletCreationDateOptional')}
-            type="date"
-            name="walletCreatedAt"
-            max={new Date().toISOString().slice(0, 10)}
-            value={walletCreatedAt}
-            onChange={(event) => setWalletCreatedAt(event.target.value)}
-            error={errors.walletCreatedAt}
-            disabled={submitting}
-          />
           <div className="grid gap-4 rounded-[20px] border border-white/10 bg-white/6 p-4 md:grid-cols-2">
             <PasswordInput
               autoComplete="new-password"

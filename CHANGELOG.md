@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.18
+
+- Remove the Zano creation date field from the wallet recovery form.
+
 ## 0.1.17
 
 - Keep locked Altbase Coin rewards in the total balance when sending ALTB. Pending outgoing transfers reduce the available balance while the node confirms them.

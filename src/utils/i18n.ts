@@ -119,9 +119,7 @@ const en = {
   // restore
   restoreTitle: 'Restore wallet',
   restoreNote: 'Paste the seed phrase as one line. The app will validate the count and format automatically.',
-  zanoWalletCreationDateOptional: 'Zano wallet creation date (optional)',
   zanoWalletCreationDate: 'Zano wallet creation date',
-  walletCreationDateInvalid: 'Enter a valid wallet creation date.',
   seedPhrase: 'Seed phrase',
   newPassword: 'New password',
   restoring: 'Restoring coins…',
@@ -457,9 +455,7 @@ const de: Partial<Record<TranslationKey, string>> = {
 
   restoreTitle: 'Wallet wiederherstellen',
   restoreNote: 'Fügen Sie die Seed-Phrase in einer Zeile ein. Die App prüft Anzahl und Format automatisch.',
-  zanoWalletCreationDateOptional: 'Erstellungsdatum des Zano-Wallets (optional)',
   zanoWalletCreationDate: 'Erstellungsdatum des Zano-Wallets',
-  walletCreationDateInvalid: 'Gib ein gültiges Erstellungsdatum ein.',
   seedPhrase: 'Seed-Phrase', newPassword: 'Neues Passwort',
   restoring: 'Münzen werden wiederhergestellt…', restoreBtn: 'Wallet wiederherstellen',
   restoreFailed: 'Wiederherstellung fehlgeschlagen',
@@ -665,9 +661,7 @@ const fr: Partial<Record<TranslationKey, string>> = {
 
   restoreTitle: 'Restauration du portefeuille',
   restoreNote: 'Collez la phrase seed sur une seule ligne. L\'application valide automatiquement.',
-  zanoWalletCreationDateOptional: 'Date de création du portefeuille Zano (facultative)',
   zanoWalletCreationDate: 'Date de création du portefeuille Zano',
-  walletCreationDateInvalid: 'Saisissez une date de création valide.',
   seedPhrase: 'Phrase seed', newPassword: 'Nouveau mot de passe',
   restoring: 'Restauration des pièces…', restoreBtn: 'Restaurer le portefeuille',
   restoreFailed: 'Échec de la restauration',
@@ -866,9 +860,7 @@ const zh: Partial<Record<TranslationKey, string>> = {
 
   restoreTitle: '恢复钱包',
   restoreNote: '将助记词粘贴为一行，应用会自动校验数量和格式。',
-  zanoWalletCreationDateOptional: 'Zano 钱包创建日期（可选）',
   zanoWalletCreationDate: 'Zano 钱包创建日期',
-  walletCreationDateInvalid: '请输入有效的钱包创建日期。',
   seedPhrase: '助记词', newPassword: '新密码',
   restoring: '正在恢复币种…', restoreBtn: '恢复钱包',
   restoreFailed: '恢复钱包失败',
@@ -1058,9 +1050,7 @@ const ja: Partial<Record<TranslationKey, string>> = {
 
   restoreTitle: 'ウォレットの復元',
   restoreNote: 'シードフレーズを 1 行で貼り付けてください。アプリが自動的に検証します。',
-  zanoWalletCreationDateOptional: 'Zano ウォレット作成日（任意）',
   zanoWalletCreationDate: 'Zano ウォレット作成日',
-  walletCreationDateInvalid: '有効なウォレット作成日を入力してください。',
   seedPhrase: 'シードフレーズ', newPassword: '新しいパスワード',
   restoring: '通貨を復元中…', restoreBtn: 'ウォレットを復元',
   restoreFailed: '復元に失敗しました',
@@ -1273,9 +1263,7 @@ const ru: Partial<Record<TranslationKey, string>> = {
 
   restoreTitle: 'Восстановление кошелька',
   restoreNote: 'Вставьте seed-фразу одной строкой. Приложение автоматически проверит количество и формат слов.',
-  zanoWalletCreationDateOptional: 'Дата создания кошелька Zano (необязательно)',
   zanoWalletCreationDate: 'Дата создания кошелька Zano',
-  walletCreationDateInvalid: 'Укажи корректную дату создания кошелька.',
   seedPhrase: 'Seed-фраза', newPassword: 'Новый пароль',
   restoring: 'Восстанавливаем монеты…', restoreBtn: 'Восстановить кошелек',
   restoreFailed: 'Не получилось восстановить кошелек',
@@ -1493,9 +1481,7 @@ const uk: Partial<Record<TranslationKey, string>> = {
 
   restoreTitle: 'Відновлення гаманця',
   restoreNote: 'Вставте seed-фразу одним рядком. Застосунок автоматично перевірить кількість і формат.',
-  zanoWalletCreationDateOptional: 'Дата створення гаманця Zano (необов’язково)',
   zanoWalletCreationDate: 'Дата створення гаманця Zano',
-  walletCreationDateInvalid: 'Вкажіть дійсну дату створення гаманця.',
   seedPhrase: 'Seed-фраза', newPassword: 'Новий пароль',
   restoring: 'Відновлюємо монети…', restoreBtn: 'Відновити гаманець',
   restoreFailed: 'Не вдалося відновити гаманець',

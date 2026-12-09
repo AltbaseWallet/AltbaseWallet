@@ -25,9 +25,10 @@ async function fixture() {
   return { ...api, storage, timestamps, setScope: value => { scope = value }, failLookup: value => { failLookup = value }, setTip: value => { tip = value } }
 }
 
-test('Zano resolves the entered creation date once and keeps dates scoped by wallet', async () => {
-  const { privacyBirthService: service, timestamps, setScope } = await fixture()
-  service.markRestoredWallet('2026-03-10')
+test('Zano resolves an existing creation date once and keeps it across wallet restore', async () => {
+  const { privacyBirthService: service, storage, timestamps, setScope } = await fixture()
+  storage.set('wallet-origin:first', { mode: 'restored', capturedAt: '2026-03-11T00:00:00Z', walletCreatedAt: '2026-03-10' })
+  service.markRestoredWallet()
   const [first, second] = await Promise.all([service.getZanoRestoreAnchor(), service.getZanoRestoreAnchor()])
   assert.equal(first.height, 3_599_970)
   assert.equal(second.height, first.height)
@@ -41,8 +42,9 @@ test('Zano resolves the entered creation date once and keeps dates scoped by wal
 })
 
 test('Zano keeps the known date across an RPC failure and retains actual creation height', async () => {
-  const { privacyBirthService: service, timestamps, failLookup, setTip } = await fixture()
-  service.markRestoredWallet('2026-03-10')
+  const { privacyBirthService: service, storage, timestamps, failLookup, setTip } = await fixture()
+  storage.set('wallet-origin:first', { mode: 'restored', capturedAt: '2026-03-11T00:00:00Z', walletCreatedAt: '2026-03-10' })
+  service.markRestoredWallet()
   failLookup(true)
   const pending = await service.getZanoRestoreAnchor()
   assert.equal(pending.height, undefined)

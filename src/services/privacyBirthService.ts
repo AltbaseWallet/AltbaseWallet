@@ -116,16 +116,15 @@ export const privacyBirthService = {
     void captureNetworkBirthHeight('monero', 'created-network', scope)
   },
 
-  markRestoredWallet(walletCreatedAt?: string) {
+  markRestoredWallet() {
     const scope = getWalletStorageScope()
-    if (walletCreatedAt && !isValidWalletCreationDate(walletCreatedAt)) throw new Error('Invalid wallet creation date')
     const previousOrigin = readOrigin(scope)
     const previousZano = readBirthState(scope).zano
-    const originalDate = walletCreatedAt || previousOrigin?.walletCreatedAt
+    const originalDate = previousOrigin?.walletCreatedAt
       || (previousOrigin?.mode === 'created' ? previousOrigin.capturedAt.slice(0, 10) : undefined)
     removeLegacyUnscopedState()
     storageService.remove(scopedKey(BIRTH_KEY, scope))
-    if (!walletCreatedAt && previousZano) writeBirthRecord('zano', previousZano, scope)
+    if (previousZano) writeBirthRecord('zano', previousZano, scope)
     storageService.set<PrivacyRecoveryState>(scopedKey(RECOVERY_KEY, scope), {
       epic: true,
       zano: true,
