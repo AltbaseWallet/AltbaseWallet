@@ -8,7 +8,7 @@ const { stopAllNativeCoreChildren } = require('../electron/native-core-client.cj
 const root = path.resolve(__dirname, '..'), run = path.join(root, 'local-checks', 'account-gui-' + Date.now())
 fs.mkdirSync(run, { recursive: true }); app.setPath('userData', path.join(run, 'profile')); app.disableHardwareAcceleration()
 protocol.registerSchemesAsPrivileged([{ scheme: 'altbase-coin', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
-let window, manager, stage = 'startup', sendCalls = 0, failReads = false, failTronBalance = false
+let window, manager, stage = 'startup', sendCalls = 0, failReads = false, failTronBalance = false, failSolanaHead = false
 const mockTransfers = process.argv.includes('--mock-transfers')
 const localSubmissions = []
 let sendOutcome = 'submitted'
@@ -45,7 +45,7 @@ app.whenReady().then(async () => {
     if (!runtimes.has(id)) {
       const config = NETWORKS[id], scale = 10n ** BigInt(config.decimals)
       const adapter = { validate: value => typeof value === 'string' && value.length > 10, normalize: value => value,
-        head: async () => { if (failReads) throw Error('Simulated PublicNode timeout'); return { height: 123456 } },
+        head: async () => { if (failReads || (id === 'solana' && failSolanaHead)) throw Error('Simulated PublicNode timeout'); return { height: 123456 } },
         balance: async () => { if (id === 'tron' && failTronBalance) throw Error('Fixture balance endpoint outage'); return (5n * scale).toString() },
         discover: async () => ({ candidates: ['TOKEN_PUBLIC_FIXTURE', 'TOKEN_SPAM_FIXTURE'], complete: false, reason: 'history-not-indexed' }),
         token: async asset => ({ id: asset, name: asset.includes('SPAM') ? 'Claim reward at example.xyz' : 'Fixture Dollar', symbol: asset.includes('SPAM') ? 'SPAM' : 'UNIT', decimals: 6, atomic: '12500000', complete: true, standard: 'fixture' }),
@@ -153,6 +153,15 @@ app.whenReady().then(async () => {
   await waitFor("document.querySelector('[data-coin-row=tron]').innerText.includes('Current balance not verified') && !document.querySelector('button[title=\"Refresh coin status\"]').disabled", 'balance read outage retains Tron network and previous amount')
   assert.ok(await evaluate("document.querySelector('[data-coin-row=tron]').innerText.includes('5 TRX')"))
   assert.equal(await evaluate("document.querySelector('[data-coin-row=tron]').innerText.toLowerCase().includes('offline')"), false)
+  const solanaRow = "document.querySelector('[data-coin-row=solana]').innerText"
+  const refresh = "document.querySelector('button[title=\"Refresh coin status\"]')"
+  failSolanaHead = true
+  await evaluate(`${refresh}.click()`)
+  await waitFor(`${solanaRow}.toLowerCase().includes('offline') && !${refresh}.disabled`, 'Solana RPC failure shows Offline')
+  assert.ok(await evaluate(`${solanaRow}.includes('Current balance not verified')`))
+  failSolanaHead = false
+  await evaluate(`${refresh}.click()`)
+  await waitFor(`${solanaRow}.includes('5 SOL') && ${solanaRow}.toLowerCase().includes('active') && !${refresh}.disabled`, 'Solana refresh recovers balance and status')
   await capture('tron-balance-outage-keeps-network')
   failTronBalance = false
   await evaluate("document.querySelector('button[title=\"Refresh coin status\"]').click()")

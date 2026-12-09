@@ -1,4 +1,4 @@
-# Altbase Wallet 0.1.16 source export
+# Altbase Wallet 0.1.17 source export
 
 This export contains the public wallet source and the source of its separate coin and feature modules. Altbase Coin (ALTB) is integrated into the wallet as a core part of the Altbase ecosystem.
 

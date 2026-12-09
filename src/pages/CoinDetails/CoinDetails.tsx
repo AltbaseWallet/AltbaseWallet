@@ -32,6 +32,7 @@ export default function CoinDetails() {
   const [toast, setToast] = useState<string | null>(null)
   const [txPage, setTxPage] = useState(1)
   const [rescanHeight, setRescanHeight] = useState('')
+  const [rescanDate, setRescanDate] = useState('')
   const [rescanBusy, setRescanBusy] = useState(false)
   const [rescanError, setRescanError] = useState('')
   const txPageSize = 8
@@ -71,6 +72,7 @@ export default function CoinDetails() {
   useEffect(() => {
     window.setTimeout(() => {
       setRescanHeight('')
+      setRescanDate('')
       setRescanError('')
       setRescanBusy(false)
     }, 0)
@@ -146,14 +148,15 @@ export default function CoinDetails() {
   const rescanPrivacy = async () => {
     if (!coin || !privacyCoin || rescanBusy) return
     const height = Number(rescanHeight.trim())
-    if (!Number.isFinite(height) || height < 0 || !Number.isInteger(height)) {
+    const date = coin.id === 'zano' ? rescanDate : ''
+    if (!date && (!rescanHeight.trim() || !Number.isSafeInteger(height) || height < 0)) {
       setRescanError(t('privacyRescanInvalidHeight'))
       return
     }
     setRescanBusy(true)
     setRescanError('')
     try {
-      await rescanPrivacyCoin(coin.id as PrivacyCoin, height)
+      await rescanPrivacyCoin(coin.id as PrivacyCoin, date || height)
       void loadTransactions({ page: 1, pageSize: txPageSize, force: true, silent: true })
       showToast(t('privacyRescanStarted'))
     } catch (error) {
@@ -222,7 +225,7 @@ export default function CoinDetails() {
               </Link>
             </div>
             {privacyCoin && (
-              <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+              <div className={`mt-4 grid gap-3 sm:items-end ${coin.id === 'zano' ? 'sm:grid-cols-[repeat(2,minmax(0,1fr))_auto]' : 'sm:grid-cols-[minmax(0,1fr)_auto]'}`}>
                 <Input
                   label={t('privacyRescanFromHeight')}
                   type="number"
@@ -231,15 +234,31 @@ export default function CoinDetails() {
                   value={rescanHeight}
                   onChange={(event) => {
                     setRescanHeight(event.target.value)
+                    setRescanDate('')
                     setRescanError('')
                   }}
-                  error={rescanError}
+                  error={rescanDate ? undefined : rescanError}
                   placeholder="3695000"
                 />
+                {coin.id === 'zano' && (
+                  <Input
+                    label={t('zanoWalletCreationDate')}
+                    type="date"
+                    name="zanoRescanDate"
+                    max={new Date().toISOString().slice(0, 10)}
+                    value={rescanDate}
+                    onChange={(event) => {
+                      setRescanDate(event.target.value)
+                      setRescanHeight('')
+                      setRescanError('')
+                    }}
+                    error={rescanDate ? rescanError : undefined}
+                  />
+                )}
                 <Button
                   variant="secondary"
                   onClick={rescanPrivacy}
-                  disabled={rescanBusy || !rescanHeight.trim()}
+                  disabled={rescanBusy || (!rescanHeight.trim() && (coin.id !== 'zano' || !rescanDate))}
                   icon={rescanBusy ? <Loader2 size={17} className="animate-spin" /> : <RefreshCw size={17} />}
                 >
                   {t('privacyRescan')}

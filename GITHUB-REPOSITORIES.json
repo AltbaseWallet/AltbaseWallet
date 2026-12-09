@@ -10,7 +10,7 @@
       ],
       "directory": "modules/account-common",
       "repository": "AltbaseWallet/module-account-common",
-      "commit": "305728e312d7b15c84d4520027d1350eead572de"
+      "commit": "caf97cf9e26ef6e4c66689e643902b83730d91cd"
     },
     "module-bitcoin": {
       "paths": [
@@ -161,7 +161,7 @@
       ],
       "directory": "modules/mining",
       "repository": "AltbaseWallet/module-mining",
-      "commit": "5dbda2bb89142fd37d378850938d788b9f841624"
+      "commit": "7524c8b9ad2e51cdb822a56dddf263babf9aaa58"
     },
     "module-monero": {
       "paths": [
@@ -170,7 +170,7 @@
       ],
       "directory": "modules/monero",
       "repository": "AltbaseWallet/module-monero",
-      "commit": "b525f74e1670debef3200d3eb94578afc8f8909f"
+      "commit": "d3cda7c5203deab0c63a8d78b6864e6b528fc999"
     },
     "module-mwc": {
       "paths": [
@@ -179,7 +179,7 @@
       ],
       "directory": "modules/mwc",
       "repository": "AltbaseWallet/module-mwc",
-      "commit": "862f32f815fab47baed1870b8f84a635cb0ada9b"
+      "commit": "5a317e13c544a9b22850fc9540f5ecbf68a502cb"
     },
     "module-mydogecoin": {
       "paths": [
@@ -286,7 +286,7 @@
       ],
       "directory": "modules/sol",
       "repository": "AltbaseWallet/module-sol",
-      "commit": "3b3f6a712605cded7fc55625f44d4de73791a068"
+      "commit": "929d32397714927d073738723935879ff9a26063"
     },
     "module-terracoin": {
       "paths": [
@@ -330,7 +330,7 @@
       ],
       "directory": "modules/zano",
       "repository": "AltbaseWallet/module-zano",
-      "commit": "f83bfc62ce2e92a8b6f0f390caa743a4a910516b"
+      "commit": "32b33eb2649eabf5d1682887b25cfcd15e79ef37"
     },
     "module-zcash": {
       "paths": [
@@ -347,7 +347,7 @@
       ],
       "directory": "coin-plugins/arbitrum",
       "repository": "AltbaseWallet/module-arbitrum",
-      "commit": "e91c825a3c9e6662e7c02a4af89c981efb4a0073"
+      "commit": "5663160337b4c1ea9797df64de921dfd9d27a471"
     },
     "module-bsc": {
       "paths": [
@@ -355,7 +355,7 @@
       ],
       "directory": "coin-plugins/bsc",
       "repository": "AltbaseWallet/module-bsc",
-      "commit": "5bba22f4481570f536e2a0da30abc2a6a84928ef"
+      "commit": "23152dd5a195b38941da19026ff50a774e16a9c7"
     },
     "module-ethereum": {
       "paths": [
@@ -363,7 +363,7 @@
       ],
       "directory": "coin-plugins/ethereum",
       "repository": "AltbaseWallet/module-ethereum",
-      "commit": "08d18a6b441d3a6b80981a71a8316782a10f473f"
+      "commit": "2b51c1988ff2b5459c2d72a783878a7d8f5271c3"
     },
     "module-polygon": {
       "paths": [
@@ -371,7 +371,7 @@
       ],
       "directory": "coin-plugins/polygon",
       "repository": "AltbaseWallet/module-polygon",
-      "commit": "b4ff989ef15a12723c3d843ce149644dad7c999a"
+      "commit": "182783417b5a720d08e0c56c2a7ca37fe646d0d2"
     },
     "module-solana": {
       "paths": [
@@ -379,7 +379,7 @@
       ],
       "directory": "coin-plugins/solana",
       "repository": "AltbaseWallet/module-solana",
-      "commit": "af9c994c7ff8b7d91b98834d79f84e280619f6a6"
+      "commit": "1fed3cc3b223d65bb804b796af78d5881b4a7af2"
     },
     "module-tron": {
       "paths": [
@@ -387,7 +387,7 @@
       ],
       "directory": "coin-plugins/tron",
       "repository": "AltbaseWallet/module-tron",
-      "commit": "178569b032f9ef0573db35871aa389af8f5c9b56"
+      "commit": "07a37bda40a8b0d715a070b21fd17dff995c6671"
     },
     "core": {
       "paths": [

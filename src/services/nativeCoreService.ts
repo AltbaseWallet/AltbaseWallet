@@ -359,6 +359,7 @@ export const nativeCoreService = {
     compactOnly?: string
     forceRescan?: string
     verifyCompact?: string
+    zanoRecoveryAnchor?: string
     cachedWalletName?: string
     cachedWalletState?: string
     to?: string

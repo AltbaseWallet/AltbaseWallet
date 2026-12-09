@@ -7,6 +7,24 @@ const address = value => base58.encode(ed25519.getPublicKey(new Uint8Array(32).f
 const owner = address(1), other = address(2), mint = address(3), tokenAccount = address(4), destination = address(5)
 const mintData = (program = PROGRAMS[0], extensions = []) => ({ owner: program, data: { parsed: { type: 'mint', info: { decimals: 6, isInitialized: true, extensions } } } })
 const holding = (who, amount = '12500000', program = PROGRAMS[0]) => ({ owner: program, data: { parsed: { type: 'account', info: { owner: who, mint, state: 'initialized', tokenAmount: { amount, decimals: 6 } } } } })
+test('Solana coalesces head reads and checks a fresh slot after the shared result expires', async () => {
+  let time = 0, genesis = NETWORKS.solana.genesis, slot = 100
+  const methods = []
+  const adapter = solAdapter(NETWORKS.solana, { rpc: async method => {
+    methods.push(method)
+    return method === 'getGenesisHash' ? genesis : slot
+  } }, { now: () => time })
+  const heads = await Promise.all([adapter.head(), adapter.head(), adapter.head()])
+  assert.deepEqual(heads, [{ height: 100 }, { height: 100 }, { height: 100 }])
+  assert.deepEqual(methods, ['getGenesisHash', 'getSlot'])
+  time = 2100; slot = 104
+  assert.deepEqual(await adapter.head(), { height: 104 })
+  assert.deepEqual(methods, ['getGenesisHash', 'getSlot', 'getSlot'])
+  genesis = 'different-chain'
+  await assert.rejects(adapter.head({ fresh: true }), /Unexpected Solana network/)
+  time = 4200
+  await assert.rejects(adapter.head(), /Unexpected Solana network/)
+})
 test('Solana inventory is owner-scoped; a restricted scan rechecks known non-associated accounts', async () => {
   let restricted = false, currentOwner = owner
   const adapter = solAdapter(NETWORKS.solana, { rpc: async (method, params) => {

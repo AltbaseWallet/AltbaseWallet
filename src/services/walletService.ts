@@ -5,7 +5,7 @@ import { coinModuleRegistry } from '../coin-modules'
 import { ALTBASE_COIN_ID } from '../builtin-coins/altbase'
 import { nativeCoreService, type NativeWalletSecretOptions } from './nativeCoreService'
 import { privacyWalletService, type PrivacyCoin } from './privacyWalletService'
-import { privacyBirthService } from './privacyBirthService'
+import { isValidWalletCreationDate, privacyBirthService } from './privacyBirthService'
 import { storageService } from './storageService'
 import { getWalletStorageScope, walletFingerprintFromMnemonic } from './walletScopeService'
 import { buildWalletLoadProgress, type WalletLoadProgressHandler } from '../types/walletLoadProgress'
@@ -404,8 +404,9 @@ export const walletService = {
     seedPhrase: string,
     password: string,
     onProgress?: WalletLoadProgressHandler,
-    options: { seedSafetyAcknowledged?: boolean } = {},
+    options: { seedSafetyAcknowledged?: boolean; walletCreatedAt?: string } = {},
   ) {
+    if (options.walletCreatedAt && !isValidWalletCreationDate(options.walletCreatedAt)) throw new Error('Invalid wallet creation date')
     const revision = bumpWalletSessionRevision()
     const words = normalizeSeedPhrase(seedPhrase)
     const mnemonic = words.join(' ')
@@ -423,7 +424,7 @@ export const walletService = {
     assertCurrentSession(revision)
     onProgress?.(buildWalletLoadProgress('secureSeed'))
     storageService.setMany({ [WALLET_KEY]: meta, [WALLET_ADDRESSES_KEY]: addresses })
-    privacyBirthService.markRestoredWallet()
+    privacyBirthService.markRestoredWallet(options.walletCreatedAt)
     privacyWalletService.resetNativeReadiness()
     bumpWalletSessionRevision()
     sessionMnemonicCache = mnemonic

@@ -813,6 +813,20 @@ export const mapHistoryResponseToTransactions = (
 /* ───── public API ───── */
 
 export const coinApiService = {
+  async getZanoHeightAtTimestamp(timestamp: number): Promise<number> {
+    if (!Number.isSafeInteger(timestamp) || timestamp <= 0) throw new Error('Invalid Zano wallet date')
+    const response = await coinNodeJsonWithTimeout<{ result?: { status?: string; h?: number } }>(
+      'zano', '/json_rpc', 'POST', JSON.stringify({
+        jsonrpc: '2.0', id: 'altbase-zano-birth-height', method: 'get_est_height_from_date', params: { timestamp },
+      }), 15_000,
+    )
+    const height = response.result?.h
+    if (response.result?.status !== 'OK' || typeof height !== 'number' || !Number.isSafeInteger(height) || height < 0) {
+      throw new Error('Zano could not resolve the wallet date to a block height')
+    }
+    return height
+  },
+
   /** Public chain lookup used to reconcile outgoing transactions missing from native history. */
   async getZanoTransactionStatus(txid: string): Promise<ZanoTransactionStatus> {
     const normalizedTxid = txid.trim().toLowerCase()

@@ -78,7 +78,7 @@ type CoinStore = {
   resetVisibility: () => Promise<void>
   resetFavorites: () => Promise<void>
   resetCoinsForCurrentWallet: () => Promise<void>
-  rescanPrivacyCoin: (coinId: 'zano' | 'epic' | 'monero', fromHeight: number) => Promise<void>
+  rescanPrivacyCoin: (coinId: 'zano' | 'epic' | 'monero', from: number | string) => Promise<void>
   applyTransactionBalanceDelta: (tx: Transaction, options?: ApplyTransactionBalanceDeltaOptions) => Promise<boolean>
   releaseOutgoingReservation: (coinId: string, txHash: string) => void
   restoreCoinBalance: (coinId: string, balance: string, spendableBalance?: string) => Promise<void>
@@ -720,7 +720,7 @@ const snapshotHasSettledAddressBalance = (
   addresses: string[] = [],
 ) => snapshotBalancesForAddresses(coinSnapshot, addresses).some((balance) => Number(balance.pendingIncoming ?? 0) === 0)
 
-const snapshotHasCurrentAccountBalances = (snapshot: WalletSnapshotCoin | undefined, addresses: string[]) => {
+const snapshotHasCurrentAddressBalances = (snapshot: WalletSnapshotCoin | undefined, addresses: string[]) => {
   const network = snapshot?.network
   return Boolean(network && Number.isSafeInteger(network.blocks) && network.blocks > 0
     && network.headers === network.blocks && network.initialBlockDownload !== true
@@ -730,6 +730,15 @@ const snapshotHasCurrentAccountBalances = (snapshot: WalletSnapshotCoin | undefi
       return balance && balance.balance != null && balance.balance_spendable != null
     }))
 }
+
+const snapshotHasCurrentSettledUtxoBalance = (snapshot: WalletSnapshotCoin | undefined, addresses: string[]) =>
+  snapshotHasCurrentAddressBalances(snapshot, addresses)
+  && snapshotBalancesForAddresses(snapshot, addresses).every((balance) => (
+    balance.balance != null && balance.balance_spendable != null
+    && atomicAmountToBigInt(balance.balance) === atomicAmountToBigInt(balance.balance_spendable)
+    && atomicAmountToBigInt(balance.pendingIncoming) === 0n
+    && atomicAmountToBigInt(balance.pendingOutgoing) === 0n
+  ))
 
 const addServerTxids = (coinId: string, target: Set<string>, txids: Array<string | undefined | null>) => {
   for (const txid of txids) {
@@ -2782,6 +2791,12 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
         finalById.set(id, { status: 'active', balance, spendableBalance, balanceFromServer, coinSnapshot, addresses })
         continue
       }
+      if (coinModuleRegistry.descriptor(id)?.capabilities.includes('assets')) {
+        // Account modules read their RPC directly. Preserve the observed state
+        // when a read fails; the gateway does not supply their maintenance status.
+        finalById.set(id, { status: rawStatus, balance, spendableBalance, balanceFromServer, coinSnapshot, addresses })
+        continue
+      }
       if (rawStatus === 'recovering') {
         consecutiveFailures[id] = 0
         finalById.set(id, { status: 'recovering', balance, spendableBalance, balanceFromServer, coinSnapshot, addresses })
@@ -3222,10 +3237,12 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
       ) {
         coinsWithBalanceChange.add(c.id)
         const nextVisibleUnits = toBaseUnits(balance || '0', decimals)
-        // A current account balance can arrive before the history index.
-        // Save it now and reload history independently below.
-        const currentAccountBalance = accountCoin && snapshotHasCurrentAccountBalances(f.coinSnapshot, f.addresses ?? [])
-        if (nextVisibleUnits > previousUnits && !verifiedAccountModule && !currentAccountBalance) {
+        // A current account balance or a fully settled UTXO balance can arrive
+        // before its history. Save the proven amount and refresh history below.
+        const currentAccountBalance = accountCoin && snapshotHasCurrentAddressBalances(f.coinSnapshot, f.addresses ?? [])
+        const currentUtxoBalance = utxoCoin && nextVisibleUnits <= baseServerUnits
+          && snapshotHasCurrentSettledUtxoBalance(f.coinSnapshot, f.addresses ?? [])
+        if (nextVisibleUnits > previousUnits && !verifiedAccountModule && !currentAccountBalance && !currentUtxoBalance) {
           const deltaUnits = nextVisibleUnits - previousUnits
           const localPendingIncomingCoversDelta = pendingIncomingUnits >= deltaUnits
           const largeHistoricalJump = !accountCoin
@@ -3898,7 +3915,9 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
               const decimals = decimalsForSatsPerCoin(coin.satsPerCoin ?? 100_000_000)
               const previousUnits = toBaseUnits(coin.balance || '0', decimals)
               const nextVisibleUnits = toBaseUnits(balance || '0', decimals)
-              if (nextVisibleUnits > previousUnits) {
+              const currentUtxoBalance = refreshedBalance !== null && nextVisibleUnits <= toBaseUnits(refreshedBalance, decimals)
+                && snapshotHasCurrentSettledUtxoBalance(coinSnapshot, deferredItemsByCoin.get(coin.id) ?? [])
+              if (nextVisibleUnits > previousUnits && !currentUtxoBalance) {
                 const deltaUnits = nextVisibleUnits - previousUnits
                 const deferredLargeHistoricalJump = snapshotHasSettledAddressBalance(
                   coinSnapshot,
@@ -4343,12 +4362,16 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
     }
   },
 
-  rescanPrivacyCoin: async (coinId, fromHeight) => {
+  rescanPrivacyCoin: async (coinId, from) => {
     const mnemonic = walletService.getSessionMnemonic()
     if (!mnemonic) throw new Error('Session expired, re-open the wallet')
-    const normalizedHeight = privacyBirthService.setManualRestoreStartHeight(coinId, fromHeight)
     const expectedScope = walletService.getWalletStorageScope()
     const expectedMnemonic = mnemonic
+    const creationDate = typeof from === 'string' ? from : undefined
+    if (creationDate !== undefined && coinId !== 'zano') throw new Error('Date-based recovery is available for Zano')
+    const fromHeight = typeof from === 'string' ? (await privacyBirthService.zanoStartForDate(from)).height : from
+    if (!stillSameWallet(expectedScope, expectedMnemonic)) return
+    const normalizedHeight = privacyBirthService.setManualRestoreStartHeight(coinId, fromHeight, creationDate)
     privacyLastRefreshAt[coinId] = 0
     privacyCacheWarmStartedAt[coinId] = 0
     privacyNativeVerificationRequired.delete(coinId)

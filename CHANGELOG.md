@@ -1,11 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.1.17
 
 - Keep locked Altbase Coin rewards in the total balance when sending ALTB. Pending outgoing transfers reduce the available balance while the node confirms them.
 - Show the amount available to send on the Altbase Coin page when part of the total is locked.
 - Show unavailable wallet balances as unverified, including when a node reports an active network while its balance read fails.
 - Connect the packaged Zano core library to the native wallet bridge so Zano can derive receiving addresses and scan balances from the shared module installation.
+- Resume MWC recovery after a failed node read without reopening the wallet, and wait for a verified node balance before displaying the result.
+- Keep MWC balance recovery available when the MQS receiver fails to start.
+- Continue Monero recovery through mainnet blocks containing transactions with large extra fields while still validating every field against the serialized transaction length.
+- Display fully settled UTXO balances as soon as the node confirms them. Transaction history refreshes independently when its index is behind.
+- Report an account module's RPC outage as offline. Solana shares overlapping network reads and checks a fresh slot after the shared result expires.
+- Restore or rescan Zano from the wallet's creation date. The wallet resolves the date to a block height, keeps its scan state separate, and measures progress from that height.
+- Keep Zano balances unverified when a native scan drops previously recovered transaction history. Preserve the last saved history while the wallet checks again.
+- Update the Linux Zano engine to 2.2.3.609 and keep the Windows and macOS engines compatible with the new daemon block protocol. Retry temporary read failures and coalesce concurrent sync status requests at the backend.
 - Document the [node index required to report locked ALTB rewards](ops/backend/ALTBASE-BALANCES.md) and the checks for rebuilding it from canonical blocks.
 
 ## 0.1.16

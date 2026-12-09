@@ -42,6 +42,7 @@ type PrivacySnapshotLike = {
   nativeWalletFileBlob?: string
   nativeWalletFileSize?: number
   serverStatus?: string
+  cacheHistoryRegression?: boolean
 }
 
 type PrivacyLocalTransactionLike = {
@@ -481,9 +482,9 @@ export const privacyCacheService = {
       force: options.force === true,
       snapshot: summarizeSnapshot(snapshot),
     })
-    if (!snapshot.ok || snapshot.code?.endsWith('snapshot-needs-unlock')) {
+    if (!snapshot.ok || snapshot.cacheHistoryRegression || snapshot.code?.endsWith('snapshot-needs-unlock')) {
       coinDebugLog(coin, 'privacy.cache.save.skip', {
-        reason: 'snapshot-not-ok-or-locked',
+        reason: snapshot.cacheHistoryRegression ? 'native-history-regression' : 'snapshot-not-ok-or-locked',
         snapshot: summarizeSnapshot(snapshot),
       })
       return

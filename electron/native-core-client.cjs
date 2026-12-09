@@ -303,9 +303,13 @@ class NativeCoreClient {
 
   requestNow(method, params = {}, onProgress) {
     if (this.sessionClosed) return Promise.reject(new Error('Native wallet session is closed'))
+    const anchor = method === 'privacyLightWallet' && params.coin === 'zano' ? params.zanoRecoveryAnchor : undefined
+    const profileRoot = this.app.getPath('userData')
     const nativeParams = {
       ...params,
-      userDataDir: this.app.getPath('userData'),
+      userDataDir: typeof anchor === 'string' && /^(?:date|block)-\d{1,12}$/.test(anchor)
+        ? path.join(profileRoot, 'zano-recovery', anchor)
+        : profileRoot,
     }
     if (
       method === 'privacyLightWallet'

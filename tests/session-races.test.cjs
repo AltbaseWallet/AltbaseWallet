@@ -11,7 +11,7 @@ async function walletFixture(engine = 'plugin') {
   hooks.coins=[{id:'fixture',walletEngine:engine}];hooks.kindOf=()=> 'account';hooks.ensure=async()=>({})
   const mocks={
     'services/nativeCoreService':{nativeCoreService:native},'services/coinService':{allCoins:()=>hooks.coins},
-    'services/privacyWalletService':{privacyWalletService:{resetNativeReadiness:noop,ensureWallet:(...args)=>hooks.ensure(...args)}},'services/privacyBirthService':{privacyBirthService:{markRestoredWallet:noop,markCreatedWallet:noop,restoreStartHeight:()=>hooks.height()}},
+    'services/privacyWalletService':{privacyWalletService:{resetNativeReadiness:noop,ensureWallet:(...args)=>hooks.ensure(...args)}},'services/privacyBirthService':{isValidWalletCreationDate:()=>true,privacyBirthService:{markRestoredWallet:noop,markCreatedWallet:noop,restoreStartHeight:()=>hooks.height()}},
     'services/walletScopeService':{getWalletStorageScope:()=> 'fixture-scope',walletFingerprintFromMnemonic:async()=> 'fixture-fingerprint'},
     'wallet-engines/registry':{walletEngineRegistry:{kindOf:()=>hooks.kindOf(),get:()=>({deriveAddress:()=>hooks.derive(),exportSecret:async()=> 'MOCK_VALUE_NOT_A_KEY'})}},
     'utils/quaiDebugLog':{coinDebugLog:noop,coinDebugLogError:noop},

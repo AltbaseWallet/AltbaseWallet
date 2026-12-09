@@ -108,3 +108,4 @@ The wallet checks `https://api.altbase.io/api/v1/app/update` for a newer release
 Every coin and feature module remains in its own repository; the main repository pins them as Git submodules. `GITHUB-REPOSITORIES.json` records the source directories and repositories. Use `git clone --recurse-submodules https://github.com/AltbaseWallet/AltbaseWallet.git` for a complete checkout. A populated local export already includes its public module source. The local protected vault implementation is required for a fresh vault compilation; it is never substituted or included in new uploads.
 
 Current application changes are described in [CHANGELOG.md](CHANGELOG.md). Token discovery and available token metadata depend on the network and its public RPC endpoints.
+

@@ -20,19 +20,26 @@ const owner = base58check(sha256).encode(Buffer.concat([
   Buffer.from([1, 69]), secp256k1.getPublicKey(Buffer.alloc(32, 1), true),
 ]))
 
-async function fixture(t, post = async () => {}) {
+async function fixture(t, post = async () => {}, recovery) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'altbase-mwc-fixture-'))
   const calls = []
+  let startups = 0
   const createOwnerRpc = () => ({
     initialize: async () => {},
     close() {},
     async call(method, params) {
       calls.push(method)
-      if (method === 'create_wallet' || method === 'scan') return {}
+      if (method === 'create_wallet') return {}
+      if (method === 'scan') {
+        assert.equal(params.delete_unconfirmed, false)
+        await recovery?.scan?.()
+        return {}
+      }
       if (method === 'open_wallet') return 'fixture-token'
       if (method === 'get_mqs_address') return { public_key: owner }
       if (method === 'get_updater_messages') return []
       if (method === 'retrieve_summary_info') {
+        await recovery?.summary?.()
         return [true, { last_confirmed_height: 50, total: '1000000000', amount_currently_spendable: '1000000000',
           amount_immature: '0', amount_awaiting_confirmation: '0' }]
       }
@@ -47,18 +54,22 @@ async function fixture(t, post = async () => {}) {
     },
   })
   const runtime = createRuntime({ baseDir: directory, binary: '/never-executed', nodeUrl: 'https://offline.invalid',
-    getNetwork: async () => ({ blocks: 50 }), createOwnerRpc,
+    getNetwork: async () => ({ blocks: 50 }), createOwnerRpc, onDiagnostic: recovery?.diagnostic,
     spawn() {
       const child = new EventEmitter()
+      const startup = ++startups
       child.exitCode = null
       child.stdin = new EventEmitter()
-      child.stdin.end = () => {}
+      child.stdin.end = () => {
+        if (startup === 2 && recovery?.failMqsStartup) child.exitCode = 1
+      }
       child.kill = () => { child.exitCode = 0; child.emit('exit', 0) }
       return child
     },
   })
   t.after(async () => { await runtime.close(); fs.rmSync(directory, { recursive: true, force: true }) })
   await runtime.derive({ mnemonic: generateMnemonic(wordlist) })
+  if (recovery) return { runtime, calls }
   for (let attempt = 0; attempt < 100; attempt++) {
     const snapshot = await runtime.snapshot({ address: owner, network: { blocks: 50 }, includeHistory: false })
     if (!snapshot.syncing) return { runtime, calls, params: { fromAddress: owner, toAddress: owner, amountCoin: '0.5', maxFeeCoin: '0.000002' } }
@@ -66,6 +77,61 @@ async function fixture(t, post = async () => {}) {
   }
   throw Error('MWC fixture did not finish setup')
 }
+
+test('MWC retries a failed recovery read in the open wallet and waits for a verified balance', async t => {
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  let scanAttempts = 0
+  let summaryAttempts = 0
+  let failures = 0
+  const { runtime, calls } = await fixture(t, undefined, {
+    scan: () => { if (++scanAttempts === 1) throw Error('Fixture scan connection closed') },
+    summary: () => { if (++summaryAttempts === 1) throw Error('Fixture summary connection closed') },
+    diagnostic: ({ event }) => { if (event === 'scan-failed') failures++ },
+  })
+  const read = () => runtime.snapshot({ address: owner, network: { blocks: 50 }, includeHistory: false })
+  const waitFor = async (condition) => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const current = await read()
+      if (condition(current)) return current
+      await delay(5)
+    }
+    throw Error('MWC recovery fixture did not reach the expected state')
+  }
+  const unavailable = await waitFor(() => failures === 1)
+  assert.equal(unavailable.syncing, true)
+  assert.equal(unavailable.balance, undefined)
+  assert.equal((await read()).syncing, true)
+  assert.equal(scanAttempts, 1)
+  now += 60_001
+  await waitFor(() => failures === 2)
+  assert.equal(scanAttempts, 2)
+  assert.equal((await read()).balance, undefined)
+  now += 60_001
+  const verified = await waitFor(current => !current.syncing)
+  assert.equal(verified.balance.balance, '1000000000')
+  assert.equal(scanAttempts, 2)
+  assert.equal(calls.filter(method => method === 'post_tx').length, 0)
+})
+
+test('MWC recovers the balance when the MQS listener fails to start', async t => {
+  const diagnostics = []
+  const { runtime, calls } = await fixture(t, undefined, {
+    failMqsStartup: true,
+    diagnostic: ({event}) => diagnostics.push(event),
+  })
+  let snapshot
+  for (let attempt = 0; attempt < 100; attempt++) {
+    snapshot = await runtime.snapshot({address:owner,network:{blocks:50},includeHistory:false})
+    if (!snapshot.syncing) break
+    await delay(5)
+  }
+  assert.equal(snapshot.syncing,false)
+  assert.equal(snapshot.balance.balance,'1000000000')
+  assert.ok(diagnostics.includes('mqs-start-failed'))
+  assert.equal(calls.filter(method => method === 'scan').length,1)
+  assert.equal(calls.filter(method => method === 'post_tx').length,0)
+})
 
 test('MWC finalizes without posting, then posts its prepared transaction at most once', async t => {
   const { runtime, calls, params } = await fixture(t)

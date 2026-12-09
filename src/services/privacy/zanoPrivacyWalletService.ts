@@ -130,7 +130,7 @@ const zanoCachedRestoreStartFrom = (cached: {
   scanState?: string
   transactions?: unknown[]
   nativeWalletFileName?: string
-} | null) => {
+} | null, onlyObservedHistory = false) => {
   if (!cached) return undefined
   const heights: number[] = []
   let scanStateHeight: number | undefined
@@ -150,6 +150,9 @@ const zanoCachedRestoreStartFrom = (cached: {
     const tx = raw as { height?: unknown; blockHeight?: unknown; block_height?: unknown; tipHeight?: unknown; tip_height?: unknown }
     const height = positiveHeight(tx.height ?? tx.blockHeight ?? tx.block_height ?? tx.tipHeight ?? tx.tip_height)
     if (height > 0) heights.push(height)
+  }
+  if (onlyObservedHistory) {
+    return heights.length ? Math.max(0, Math.min(...heights) - ZANO_SCAN_STATE_REORG_OVERLAP) : undefined
   }
 
   const restoreCandidates: number[] = []
@@ -317,6 +320,8 @@ const zanoNativeRegressesCachedHistory = (
   const cachedTxCount = cached.transactions?.length ?? 0
   const responseTxCount = response.transactions?.length ?? 0
   if (cachedTxCount <= responseTxCount) return false
+  // A higher tip cannot validate an empty restore that lost all known history.
+  if (responseTxCount === 0 && response.balance === '0' && response.spendable === '0') return true
   const cachedHeight = privacySnapshotHeight(cached)
   const responseHeight = privacySnapshotHeight(response)
   const responseIsNotAhead = cachedHeight > 0 && responseHeight > 0
@@ -558,13 +563,24 @@ const callNativeLightWallet = async (
   const cachedRestoreStart = Number(cached?.restoreStartHeight ?? 0)
   const zanoCachedRestoreStart = coin === 'zano' ? zanoCachedRestoreStartFrom(cached) : undefined
   const shouldUseRestoreStartHeight = Boolean(body.mnemonic && (action === 'snapshot' || coin === 'zano'))
+  const zanoBirth = coin === 'zano' && shouldUseRestoreStartHeight
+    ? await privacyBirthService.getZanoRestoreAnchor()
+    : undefined
+  session.assertCurrent()
   const cachedRestoreStartHeight = Number.isFinite(cachedRestoreStart) && cachedRestoreStart > 0
     ? Math.floor(cachedRestoreStart)
     : undefined
   let restoreStartSource = 'not-used'
   let restoreStartHeight: number | undefined
   if (shouldUseRestoreStartHeight) {
-    if (zanoCachedRestoreStart) {
+    if (zanoBirth?.height !== undefined) {
+      const historicalStart = zanoCachedRestoreStartFrom(cached, true)
+      restoreStartHeight = zanoBirth.manual ? zanoBirth.height : Math.min(zanoBirth.height, historicalStart ?? zanoBirth.height)
+      restoreStartSource = 'zano-wallet-birth'
+    } else if (zanoBirth?.timestamp !== undefined) {
+      // The native wallet can resolve this date without guessing a block window.
+      restoreStartSource = 'zano-wallet-birth-timestamp'
+    } else if (zanoCachedRestoreStart) {
       restoreStartHeight = zanoCachedRestoreStart
       restoreStartSource = 'zano-cache-scan-state'
     } else if (cachedRestoreStartHeight) {
@@ -582,7 +598,7 @@ const callNativeLightWallet = async (
     ? cached.scanState
     : undefined
   const restoreTimestamp = coin === 'zano'
-    ? zanoRestoreTimestampFromScanState(scanState)
+    ? (zanoBirth?.timestamp !== undefined ? String(zanoBirth.timestamp) : zanoRestoreTimestampFromScanState(scanState))
     : undefined
   const cachedSpendable = Number.parseFloat(cached?.spendable ?? '0')
   const cachedBalance = Number.parseFloat(cached?.balance ?? '0')
@@ -601,8 +617,12 @@ const callNativeLightWallet = async (
     ? 'true'
     : undefined
   const verifyCompact = coin === 'zano'
-    ? body.verifyCompact ?? defaultVerifyCompact
+    ? (restoreStartSource === 'zano-wallet-birth-timestamp' ? 'false' : body.verifyCompact ?? defaultVerifyCompact)
     : undefined
+  const requestedHeight = body.restoreStartHeight === undefined ? restoreStartHeight : Number(body.restoreStartHeight)
+  const zanoRecoveryAnchor = zanoBirth?.timestamp !== undefined
+    ? `date-${zanoBirth.timestamp}`
+    : zanoBirth?.height !== undefined ? `block-${requestedHeight}` : undefined
   const fastCompact = coin === 'zano'
     && action === 'snapshot'
     && Boolean(scanState)
@@ -637,10 +657,13 @@ const callNativeLightWallet = async (
       expectedSpendable,
       scanState,
       fastCompact,
-      cachedWalletName: cached?.nativeWalletFileName,
-      cachedWalletState: cached?.nativeWalletFileBlob,
-      verifyCompact,
       ...body,
+      // The old engine can choose the largest wallet file in its working
+      // directory. A confirmed restore anchor has its own native state.
+      cachedWalletName: zanoRecoveryAnchor ? undefined : (body.cachedWalletName ?? cached?.nativeWalletFileName),
+      cachedWalletState: zanoRecoveryAnchor ? undefined : (body.cachedWalletState ?? cached?.nativeWalletFileBlob),
+      verifyCompact,
+      zanoRecoveryAnchor,
     }, (progress) => {
       if (!session.isCurrent()) return
       if (shouldLogNativeProgress(progressKey, progress)) {
@@ -651,7 +674,21 @@ const callNativeLightWallet = async (
           progress: summarizeProgress(progress),
         })
       }
-      onProgress?.(progress)
+      if (coin !== 'zano' || progress.fromHeight !== 0 || !requestedHeight || requestedHeight > progress.tipHeight) {
+        onProgress?.(progress)
+        return
+      }
+      const totalBlocks = progress.tipHeight - requestedHeight + 1
+      const scannedBlocks = Math.max(0, Math.min(totalBlocks, progress.currentHeight - requestedHeight + 1))
+      onProgress?.({
+        ...progress,
+        fromHeight: requestedHeight,
+        currentHeight: Math.max(requestedHeight, progress.currentHeight),
+        totalBlocks,
+        scannedBlocks,
+        blocksRemaining: totalBlocks - scannedBlocks,
+        percent: Math.floor(scannedBlocks * 100 / totalBlocks),
+      })
     })
     if (action !== 'send') session.assertCurrent()
   } catch (error) {
@@ -669,7 +706,7 @@ const callNativeLightWallet = async (
     ? zanoWithCachedHistory(cached, response)
     : response
   const cacheHistoryRegression = coin === 'zano'
-    ? zanoNativeRegressesCachedHistory(cached, responseWithCachedHistory)
+    ? zanoNativeRegressesCachedHistory(cached, response)
     : false
   coinDebugLog(coin, 'privacy.native.done', {
     callId,
@@ -681,9 +718,16 @@ const callNativeLightWallet = async (
     }),
   })
   const finalResponse: PrivacyWalletResponse = cacheHistoryRegression
-    ? { ...responseWithCachedHistory, cacheHistoryRegression: true, error: responseWithCachedHistory.error || 'native-history-regression' }
+    ? {
+        ...responseWithCachedHistory,
+        code: 'zano-native-wallet-syncing',
+        balance: undefined,
+        spendable: undefined,
+        cacheHistoryRegression: true,
+        error: response.error || 'native-history-regression',
+      }
     : responseWithCachedHistory
-  return restoreStartHeight ? { ...finalResponse, restoreStartHeight } : finalResponse
+  return restoreStartHeight !== undefined ? { ...finalResponse, restoreStartHeight } : finalResponse
 }
 
 const assertOk = (response: PrivacyWalletResponse) => {
@@ -929,7 +973,6 @@ export const zanoPrivacyWalletService = {
     const response = await runPriorityExclusive(coin, 'manual-rescan', () => callNativeLightWallet('snapshot', coin, {
       mnemonic,
       restoreStartHeight: String(restoreStartHeight),
-      restoreTimestamp: '',
       expectedSpendable: '',
       fastCompact: coin === 'zano' ? 'true' : undefined,
       compactOnly: coin === 'zano' ? 'true' : undefined,

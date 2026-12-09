@@ -43,7 +43,7 @@ type AuthStore = {
     seedPhrase: string,
     password: string,
     onProgress?: WalletLoadProgressHandler,
-    options?: { seedSafetyAcknowledged?: boolean },
+    options?: { seedSafetyAcknowledged?: boolean; walletCreatedAt?: string },
   ) => Promise<void>
   unlock: (password: string, onProgress?: WalletLoadProgressHandler) => Promise<boolean>
   lock: () => void

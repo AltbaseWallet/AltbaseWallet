@@ -1,6 +1,6 @@
 {
-  "at": "2026-12-09T00:48:10.808222+00:00",
-  "version": "0.1.16",
+  "at": "2026-12-09T17:31:20.712748+00:00",
+  "version": "0.1.17",
   "protectedSourceIncluded": false,
   "credentialScanPassed": true,
   "files": [
@@ -26,23 +26,23 @@
     },
     {
       "file": "CHANGELOG.md",
-      "size": 9479,
-      "sha256": "d209b1ac84cede10eb78d25950ef4d3cdbc2678d315e82835db97a80ef4493b2"
+      "size": 10723,
+      "sha256": "9d710b41c366312aba0e8a2c43101fd25c5a9214d6c605b7300eb013fcfb6e18"
     },
     {
       "file": "GITHUB-REPOSITORIES.json",
       "size": 11962,
-      "sha256": "bc867508ac9644aa83f16f2d209df34b73dc2a2938ae6efbd6fbd87bb81352ca"
+      "sha256": "3c41807ff6d0185fd8ea2a03023481427d008618912ab12b33361bee0bf36598"
     },
     {
       "file": "README.md",
-      "size": 10163,
-      "sha256": "6ddda92f52baa49fc9724f4f390312577f54a9b3462cb16f2de58f4014138a28"
+      "size": 9825,
+      "sha256": "d02aa3a532988083a78dfb462f3772ab77838bb78438b8433d1d47d009cd7bc6"
     },
     {
       "file": "SOURCE-REVIEW.md",
       "size": 690,
-      "sha256": "8488d665a37aa8257d00e028db9cd409960071ba88df0fbd5ef4e39f47cd15f9"
+      "sha256": "9429c9d08f02b140a4fd2d6512208805e23620a1c904ab7b481f98480878f490"
     },
     {
       "file": "build/LINUX-SANDBOX.txt",
@@ -71,8 +71,8 @@
     },
     {
       "file": "coin-plugins/arbitrum/manifest.json",
-      "size": 596,
-      "sha256": "bd41ed1a3635312b03d149876a31aa94a92e068d813a2675fbfee8eecbdc6063"
+      "size": 690,
+      "sha256": "32250be42699fecc884200cba11a9ab103ba7101c5598b8b5fac43478c2024de"
     },
     {
       "file": "coin-plugins/bitcoin/frontend/index.ts",
@@ -181,8 +181,8 @@
     },
     {
       "file": "coin-plugins/bsc/manifest.json",
-      "size": 579,
-      "sha256": "e926db064d06b4abdb0da6aa05170b1fa7057fe7de8213054c4c6f92acc7a1bc"
+      "size": 663,
+      "sha256": "fe693e1cd106d95304c022a44e1942d821e6f4e39b69f3362ac499fc656e6c54"
     },
     {
       "file": "coin-plugins/btgs/frontend/index.ts",
@@ -316,8 +316,8 @@
     },
     {
       "file": "coin-plugins/ethereum/manifest.json",
-      "size": 592,
-      "sha256": "cfb3bd5408d4765b5d8c647db669e8a555229a7a8db5302a867cefc93df217d4"
+      "size": 686,
+      "sha256": "3fb1565b3a3409fd2c99dbd7a5a4579e9ea76e9812adffd42ec0bdff4f907d50"
     },
     {
       "file": "coin-plugins/firo/frontend/index.ts",
@@ -481,13 +481,128 @@
     },
     {
       "file": "coin-plugins/monero/manifest.json",
-      "size": 525,
-      "sha256": "550b306219d4f90e5aecb260822928f875f9ab5ce333dcedf7ca11a7434ecbfb"
+      "size": 526,
+      "sha256": "71cf8990b99d98bce9dfec6f0a82d8f5b7ad4aa0a75ff8e3a1364f00088b1dba"
     },
     {
       "file": "coin-plugins/monero/module.json",
-      "size": 439,
-      "sha256": "7bd552c1f4467a256360eb41b9e566e27e53a5cdcf1a92978729d9940fb6542c"
+      "size": 440,
+      "sha256": "71523963535f15ebaf24c31f0fdc459662d4d0ea4446001e262cc042e6e1ad95"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/CMakeLists.txt",
+      "size": 3274,
+      "sha256": "68ae214475966d4c3ba077c8437c3a54cf3b660289fd76b25d33ebb5f19ecd54"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/altbase_monero_wallet.cpp",
+      "size": 38125,
+      "sha256": "764c07cb3bf3e1046f0c5c02500954d13176689cf0491885883894b71b097b0d"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/altbase_monero_wallet.def",
+      "size": 99,
+      "sha256": "632b3f3c665bfd6cd67954f369dfd2af5facad43ceecc909edc001da794803bf"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/altbase_monero_wallet.map",
+      "size": 117,
+      "sha256": "7f44d8e65ef03b7dd333eb54d36b57b40bb6d8a033ff8df2c39cada849be5487"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/altbase_monero_wallet.rc",
+      "size": 873,
+      "sha256": "72c4266b91a30bfe9c98c43cba20919c044dbbab27aa730b0af0742d9cf89e13"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/mingw-x64.cmake",
+      "size": 391,
+      "sha256": "152531e074cf40f216c7784007499ae03491e75d315fdf742b22226b09ae8433"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_binary.cpp",
+      "size": 25555,
+      "sha256": "643e2f09d8412a8ca753cfa98690e4ac2e285f935ea903f1fc5c83a7dfca7231"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_binary.hpp",
+      "size": 850,
+      "sha256": "13824d058b5d61d049d677269d3286bcb68655ffc297570c244d473a928a3e30"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_binary_test.cpp",
+      "size": 2378,
+      "sha256": "18c713482dfdfa4108126a89e6efceb75e916288a8b7d88785fb2f9ed8365ff3"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_crypto.cpp",
+      "size": 35590,
+      "sha256": "b904d2b3907a6394fd6aa69980c9048e0a7b3eaf87e2545e324cf9a8e6e31830"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_crypto.hpp",
+      "size": 2591,
+      "sha256": "8752f4005f142353b59ea178e6aca3197bc6c8b9c8c3de220332bb95a6f3fbe5"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_crypto_test.cpp",
+      "size": 5094,
+      "sha256": "a32a24a3742f70d7fe73c11f2881553e321f2fdf749e266501fbe18912b9a059"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_json.cpp",
+      "size": 10712,
+      "sha256": "fe47e6a1e5a9630fa6697118808a1bb981a8dcbe44c34f2dd1a7e68e9ca1b21a"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_json.hpp",
+      "size": 1265,
+      "sha256": "ff56ac4c5b466be8ed4f914632b4ef885e53b78bd31b541edbb9fd7ece8d2e81"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_json_test.cpp",
+      "size": 1726,
+      "sha256": "4ca6f822994075fca4cb209c7f795d453aaadd2ccd24c73985d836918d331336"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_module_test.cpp",
+      "size": 1089,
+      "sha256": "80a4d2a3e2efbfdf2d368280e4396db48fc8adf11aed58da424cb84d9b1617be"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_proofs.cpp",
+      "size": 19466,
+      "sha256": "58e831317b4fac67dfa23aa97454f7ca4f7cfc6c4d91a2c4e705619c5782b88e"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_proofs.hpp",
+      "size": 1050,
+      "sha256": "d153a3c01ac981b03762a8c62be1407a359dce1b19b07c63f37a3af9215749d4"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_scan.cpp",
+      "size": 16293,
+      "sha256": "c339df672ecb5856f2e0cef53f531c6962686c52f175ab6422e4a291923066b8"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_scan.hpp",
+      "size": 2240,
+      "sha256": "f7b7dbe03bdfe933d3b5ed020655acd30ba29a807e82a10536005f3d2b46d30d"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_scan_test.cpp",
+      "size": 3968,
+      "sha256": "290f2964114bd14b60be8cff3a662471a3b210bb42f55a08ca454cc38962782f"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_transaction.cpp",
+      "size": 17281,
+      "sha256": "3a9caed64ec73860cc4cd9a4493c3a42f235dbfd0b5502b728430b47a41fee78"
+    },
+    {
+      "file": "coin-plugins/monero/native/cleanroom/monero_clean_transaction.hpp",
+      "size": 987,
+      "sha256": "1e0f0e482a938c98fc1a5097a3004bf8fc819bba43a318e092a9f8f8c05983e8"
     },
     {
       "file": "coin-plugins/mwc/frontend/engine.ts",
@@ -506,18 +621,18 @@
     },
     {
       "file": "coin-plugins/mwc/manifest.json",
-      "size": 520,
-      "sha256": "6c33fc7374b2a4e8e93630b6647112a301fa279ee686110d1dc7035638baba30"
+      "size": 521,
+      "sha256": "791a3b70006256e6affcee13dbf54fb397d949e8fa4f7b593bf06a6544f1045b"
     },
     {
       "file": "coin-plugins/mwc/module.json",
-      "size": 390,
-      "sha256": "3a2738a64a9bb9011796a48ef8d7a31ed62d2e64224491a80e7fae96610a01cc"
+      "size": 391,
+      "sha256": "eaa46dbf9247ae008474c3ba4c56eefde33a4f610a0629db363e3b057a5aff35"
     },
     {
       "file": "coin-plugins/mwc/runtime/index.cjs",
-      "size": 14355,
-      "sha256": "5aee3db4f1947f7968cf44db228fd105abec0f8c9325401b8a44ab67ae0b51bc"
+      "size": 14875,
+      "sha256": "8c647c10721192759eaf4c91f3db2774b79d59813b88089d12cba546198817f4"
     },
     {
       "file": "coin-plugins/mwc/runtime/owner-rpc.cjs",
@@ -711,8 +826,8 @@
     },
     {
       "file": "coin-plugins/polygon/manifest.json",
-      "size": 587,
-      "sha256": "f64e5990d91129b57906bc869f5587ee5d6457338637baa87dfcc987a268346c"
+      "size": 679,
+      "sha256": "1c2e3904f162badda2dce317b52e8c32fa1bae3d7399e8eb12b2f53f55d260d5"
     },
     {
       "file": "coin-plugins/quai/frontend/index.ts",
@@ -826,8 +941,8 @@
     },
     {
       "file": "coin-plugins/solana/manifest.json",
-      "size": 581,
-      "sha256": "dd755309c4126851d93624027f2cda861cccc91bc3bbebc0c8a620ea5e28cb55"
+      "size": 671,
+      "sha256": "8c0bceff2ae3a7437c380af4769a71b2b96ec72f55c4b6360c54a9e116462559"
     },
     {
       "file": "coin-plugins/terracoin/frontend/index.ts",
@@ -866,8 +981,8 @@
     },
     {
       "file": "coin-plugins/tron/manifest.json",
-      "size": 571,
-      "sha256": "e9cf29a68eaabbbde146df2e5073540684bdc5fb229bdbf4fefe2b4ef5774669"
+      "size": 657,
+      "sha256": "7ee1c0d5d46b670682904dc7c7b600c47089fe34256aa8c19c053742c5477948"
     },
     {
       "file": "coin-plugins/xelis/frontend/engine.ts",
@@ -935,6 +1050,26 @@
       "sha256": "debdcc787809434846b79ea90e0fa6a6f4fa952d5bbf20cf89a55553b3a7e65f"
     },
     {
+      "file": "coin-plugins/zano/compat/README.md",
+      "size": 1416,
+      "sha256": "ca5925cafd3fe2a2ff836bb878c09f9f6767cddaa2a8cc8277441e9151c64fe4"
+    },
+    {
+      "file": "coin-plugins/zano/compat/request-legacy-full-blocks.patch",
+      "size": 3183,
+      "sha256": "a719d48d6aa3edc66847ad9c2f1aa8188bdc4e70e758a5a42f94a6978bb44f4f"
+    },
+    {
+      "file": "coin-plugins/zano/compat/zano-upstream-609-restore-height.patch",
+      "size": 3404,
+      "sha256": "aeee310baf4f144ed7d360bbf912559db3a67130983f174e674ed1d73551b103"
+    },
+    {
+      "file": "coin-plugins/zano/compat/zano-upstream-609-transport.patch",
+      "size": 1149,
+      "sha256": "31f19edf1ab7d3a17070700c048c2502114e388cacfcb855a6794473e47d8a52"
+    },
+    {
       "file": "coin-plugins/zano/frontend/index.ts",
       "size": 250,
       "sha256": "513787495ddb581451dfad162b1c4d280a3b3c019ecc45f3259fecd2218362b6"
@@ -958,6 +1093,16 @@
       "file": "coin-plugins/zano/module.json",
       "size": 413,
       "sha256": "67c495ef776436e6c0eacb1ce427aa11c880377c4b896870330123a906a307b9"
+    },
+    {
+      "file": "coin-plugins/zano/native/zano_core_module.cpp",
+      "size": 16607,
+      "sha256": "e14915ed9994485c959df17de34e8c3056933e346126b11dac3c7f74a297cc7c"
+    },
+    {
+      "file": "coin-plugins/zano/native/zano_module_api.hpp",
+      "size": 495,
+      "sha256": "5c9b9dbb585f7df208093dcd6b91e519c4eed268bec9563068f40686b1596866"
     },
     {
       "file": "coin-plugins/zcash/frontend/engine.ts",
@@ -1066,8 +1211,8 @@
     },
     {
       "file": "electron/native-core-client.cjs",
-      "size": 15741,
-      "sha256": "43d0f8c9451139e6f7462a64e4b29c9ca39951782cb90a326b9080869b5f9200"
+      "size": 16033,
+      "sha256": "72e96e0b3c0068d02e6d3d18c07002e5591116ccad1f156fe9bdc20fbee02371"
     },
     {
       "file": "electron/native-core-routing.cjs",
@@ -1256,8 +1401,8 @@
     },
     {
       "file": "modules/account-common/runtime.cjs",
-      "size": 21092,
-      "sha256": "6ad68be00b993b44238d4f96d6e859828ecb2237c1dcda8f385707fab964f5ac"
+      "size": 21107,
+      "sha256": "781e9d80a2db91bbf065cdfe2bde2e28e1ee09ad6bcc9652cf12c1e56462a8a9"
     },
     {
       "file": "modules/account-common/spam.cjs",
@@ -1651,13 +1796,13 @@
     },
     {
       "file": "modules/mining/CHANGELOG.md",
-      "size": 6918,
-      "sha256": "ede0ea01fc04f1b017567fbf49356c421d915a434cc3a064c010ecc8b4f42c4a"
+      "size": 7375,
+      "sha256": "e93338ae8a3efcf5ed85924e23ed2198f893a3a4b6e93eeee49e82fc07f22b2f"
     },
     {
       "file": "modules/mining/README.md",
-      "size": 6601,
-      "sha256": "7257a30100c653ad4573943228a9f25e5ba895e4b5e400a8a0e081b521c1e7f8"
+      "size": 7437,
+      "sha256": "27bc0c725ee8a02dfb1c91b1946ecb13ddb549f1c81752af12b13241bd65f33d"
     },
     {
       "file": "modules/mining/catalog/default-catalog.json",
@@ -1701,8 +1846,8 @@
     },
     {
       "file": "modules/mining/frontend/app.js",
-      "size": 168354,
-      "sha256": "d573fae316ed44e52548858b959f64c82de62be1cc1af559da2588f058ad13b8"
+      "size": 177941,
+      "sha256": "05518e531b50bbd97bebdd7bda7ff5cbb75efa0302c7db700b41c4f89209fe76"
     },
     {
       "file": "modules/mining/frontend/assets/CapStash.png",
@@ -1886,8 +2031,8 @@
     },
     {
       "file": "modules/mining/frontend/index.html",
-      "size": 47700,
-      "sha256": "63d836bcf13fd569f19f427b0dffbe82a157fbce28e50dd0b27b032e8ef65f7d"
+      "size": 49443,
+      "sha256": "ee1f59b210f1388ed2126054e3b925e4d727eddad620105a2b49b224b5761d3c"
     },
     {
       "file": "modules/mining/frontend/styles.css",
@@ -1907,17 +2052,17 @@
     {
       "file": "modules/mining/module.json",
       "size": 900,
-      "sha256": "1a458e275a934d78e4e9f6d3fcf4d454a3d1e19949ab58f93fc49e55b55efcc4"
+      "sha256": "501293290a178195fb7e60d31ed064e8199558e060aa7674fb7406a044950ba2"
     },
     {
       "file": "modules/mining/package.json",
       "size": 356,
-      "sha256": "3372bca8d79e04ad56ee9346c2843cc907989df40a647becc8860b6bff00ef03"
+      "sha256": "0d1d3818798450aca77cc197fc066e143939974b148a5631475203f270b8ff90"
     },
     {
       "file": "modules/mining/package.manifest.json",
-      "size": 15056,
-      "sha256": "6237e795c2cc17678bc195def33a63083e2a94a9ff223aa57dafe91a1fd1ce43"
+      "size": 15867,
+      "sha256": "e2b1f0a53420c9ed975c0a6bca3bcc5b1049135e64ac69667cc20d2f2856e680"
     },
     {
       "file": "modules/mining/scripts/build-frontend.cjs",
@@ -1931,8 +2076,8 @@
     },
     {
       "file": "modules/mining/scripts/build-runtime.cjs",
-      "size": 1524,
-      "sha256": "9adb7b36a5cb019a2f5d0a61ec1e612a6ed81d602f1fb751bbfdd3edac3f9cf4"
+      "size": 2372,
+      "sha256": "1df4051e7c29caedd537fdccb2778645f1804dd88dfa820eb08312eb9996033e"
     },
     {
       "file": "modules/mining/src/adapters/common.ts",
@@ -2005,14 +2150,59 @@
       "sha256": "941773e2ff949339a320ee0167fa90f106d02338af630d9e04be48808f70cc8e"
     },
     {
+      "file": "modules/mining/src/kawpow/COPYING",
+      "size": 35149,
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    {
+      "file": "modules/mining/src/kawpow/COPYING.LESSER",
+      "size": 7652,
+      "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+    },
+    {
+      "file": "modules/mining/src/kawpow/GO-LICENSE",
+      "size": 1453,
+      "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+    },
+    {
+      "file": "modules/mining/src/kawpow/README.md",
+      "size": 640,
+      "sha256": "2fc4b0ffb87f750e204b4d8d4a30a8d0a43956763610e5aa92431353791f020d"
+    },
+    {
+      "file": "modules/mining/src/kawpow/algorithm.go",
+      "size": 12417,
+      "sha256": "bc3c88098787aa9fd610e5ec8c387f8b87a341ed260ca5eda48aefd5544247e0"
+    },
+    {
+      "file": "modules/mining/src/kawpow/dataset.go",
+      "size": 7226,
+      "sha256": "e41e25071f2dfafc5358220ecc0b41ecfbee8bf4bb59035d8ef8b0683c68d0ab"
+    },
+    {
+      "file": "modules/mining/src/kawpow/go.mod",
+      "size": 126,
+      "sha256": "88015322166fde85d1b9f8f6fc3527110df06b1011bfaaf5febec8dd9de70d58"
+    },
+    {
+      "file": "modules/mining/src/kawpow/go.sum",
+      "size": 312,
+      "sha256": "ae263cc798855ddef6eb8d7058fe78e9fc5e0f66ef7eb74d71c2bfa34ef21db7"
+    },
+    {
+      "file": "modules/mining/src/kawpow/main.go",
+      "size": 1797,
+      "sha256": "7d9bc6bf998935e0b884b316cc46ebb0706206cf1d47f8fd8368af5d1bb91c6f"
+    },
+    {
       "file": "modules/mining/src/runtime/altbase-cpu-worker.cjs",
-      "size": 9112,
-      "sha256": "ea95984878bf69b9c360c437565274a4c391951f95fc070ce5e15b5dd456b280"
+      "size": 14601,
+      "sha256": "3338b0e3b0507835f26ecfe51d7fd341de1e0cade8a37ebd4f545e3b957ef0ff"
     },
     {
       "file": "modules/mining/src/runtime/altbaseCpuMiner.ts",
-      "size": 5527,
-      "sha256": "87e8adabfab284f62ef8c7f9f925ae0d76206b7446058419f6d2884084cbfd57"
+      "size": 8953,
+      "sha256": "d4c6a75bd03c90b4701ddff283bca317155abb795e60a90fae9ae387060a0984"
     },
     {
       "file": "modules/mining/src/runtime/launcher.ts",
@@ -2043,6 +2233,11 @@
       "file": "modules/mining/src/types.ts",
       "size": 3631,
       "sha256": "20aca7bafb1f7ef4242f432c3a25c509ca09eb7229ea75d0eb34ed412aa2cf1a"
+    },
+    {
+      "file": "modules/mining/tests/altbaseMining.test.ts",
+      "size": 8462,
+      "sha256": "60645318b1cfea5936e11572a92616c6335da91c6b817222a92e92b4773b4e0d"
     },
     {
       "file": "modules/mining/tests/config.test.ts",
@@ -2116,13 +2311,128 @@
     },
     {
       "file": "modules/monero/manifest.json",
-      "size": 525,
-      "sha256": "550b306219d4f90e5aecb260822928f875f9ab5ce333dcedf7ca11a7434ecbfb"
+      "size": 526,
+      "sha256": "71cf8990b99d98bce9dfec6f0a82d8f5b7ad4aa0a75ff8e3a1364f00088b1dba"
     },
     {
       "file": "modules/monero/module.json",
-      "size": 439,
-      "sha256": "7bd552c1f4467a256360eb41b9e566e27e53a5cdcf1a92978729d9940fb6542c"
+      "size": 440,
+      "sha256": "71523963535f15ebaf24c31f0fdc459662d4d0ea4446001e262cc042e6e1ad95"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/CMakeLists.txt",
+      "size": 3274,
+      "sha256": "68ae214475966d4c3ba077c8437c3a54cf3b660289fd76b25d33ebb5f19ecd54"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/altbase_monero_wallet.cpp",
+      "size": 38125,
+      "sha256": "764c07cb3bf3e1046f0c5c02500954d13176689cf0491885883894b71b097b0d"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/altbase_monero_wallet.def",
+      "size": 99,
+      "sha256": "632b3f3c665bfd6cd67954f369dfd2af5facad43ceecc909edc001da794803bf"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/altbase_monero_wallet.map",
+      "size": 117,
+      "sha256": "7f44d8e65ef03b7dd333eb54d36b57b40bb6d8a033ff8df2c39cada849be5487"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/altbase_monero_wallet.rc",
+      "size": 873,
+      "sha256": "72c4266b91a30bfe9c98c43cba20919c044dbbab27aa730b0af0742d9cf89e13"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/mingw-x64.cmake",
+      "size": 391,
+      "sha256": "152531e074cf40f216c7784007499ae03491e75d315fdf742b22226b09ae8433"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_binary.cpp",
+      "size": 25555,
+      "sha256": "643e2f09d8412a8ca753cfa98690e4ac2e285f935ea903f1fc5c83a7dfca7231"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_binary.hpp",
+      "size": 850,
+      "sha256": "13824d058b5d61d049d677269d3286bcb68655ffc297570c244d473a928a3e30"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_binary_test.cpp",
+      "size": 2378,
+      "sha256": "18c713482dfdfa4108126a89e6efceb75e916288a8b7d88785fb2f9ed8365ff3"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_crypto.cpp",
+      "size": 35590,
+      "sha256": "b904d2b3907a6394fd6aa69980c9048e0a7b3eaf87e2545e324cf9a8e6e31830"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_crypto.hpp",
+      "size": 2591,
+      "sha256": "8752f4005f142353b59ea178e6aca3197bc6c8b9c8c3de220332bb95a6f3fbe5"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_crypto_test.cpp",
+      "size": 5094,
+      "sha256": "a32a24a3742f70d7fe73c11f2881553e321f2fdf749e266501fbe18912b9a059"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_json.cpp",
+      "size": 10712,
+      "sha256": "fe47e6a1e5a9630fa6697118808a1bb981a8dcbe44c34f2dd1a7e68e9ca1b21a"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_json.hpp",
+      "size": 1265,
+      "sha256": "ff56ac4c5b466be8ed4f914632b4ef885e53b78bd31b541edbb9fd7ece8d2e81"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_json_test.cpp",
+      "size": 1726,
+      "sha256": "4ca6f822994075fca4cb209c7f795d453aaadd2ccd24c73985d836918d331336"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_module_test.cpp",
+      "size": 1089,
+      "sha256": "80a4d2a3e2efbfdf2d368280e4396db48fc8adf11aed58da424cb84d9b1617be"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_proofs.cpp",
+      "size": 19466,
+      "sha256": "58e831317b4fac67dfa23aa97454f7ca4f7cfc6c4d91a2c4e705619c5782b88e"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_proofs.hpp",
+      "size": 1050,
+      "sha256": "d153a3c01ac981b03762a8c62be1407a359dce1b19b07c63f37a3af9215749d4"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_scan.cpp",
+      "size": 16293,
+      "sha256": "c339df672ecb5856f2e0cef53f531c6962686c52f175ab6422e4a291923066b8"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_scan.hpp",
+      "size": 2240,
+      "sha256": "f7b7dbe03bdfe933d3b5ed020655acd30ba29a807e82a10536005f3d2b46d30d"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_scan_test.cpp",
+      "size": 3968,
+      "sha256": "290f2964114bd14b60be8cff3a662471a3b210bb42f55a08ca454cc38962782f"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_transaction.cpp",
+      "size": 17281,
+      "sha256": "3a9caed64ec73860cc4cd9a4493c3a42f235dbfd0b5502b728430b47a41fee78"
+    },
+    {
+      "file": "modules/monero/native/cleanroom/monero_clean_transaction.hpp",
+      "size": 987,
+      "sha256": "1e0f0e482a938c98fc1a5097a3004bf8fc819bba43a318e092a9f8f8c05983e8"
     },
     {
       "file": "modules/mwc/frontend/engine.ts",
@@ -2141,18 +2451,18 @@
     },
     {
       "file": "modules/mwc/manifest.json",
-      "size": 520,
-      "sha256": "6c33fc7374b2a4e8e93630b6647112a301fa279ee686110d1dc7035638baba30"
+      "size": 521,
+      "sha256": "791a3b70006256e6affcee13dbf54fb397d949e8fa4f7b593bf06a6544f1045b"
     },
     {
       "file": "modules/mwc/module.json",
-      "size": 390,
-      "sha256": "3a2738a64a9bb9011796a48ef8d7a31ed62d2e64224491a80e7fae96610a01cc"
+      "size": 391,
+      "sha256": "eaa46dbf9247ae008474c3ba4c56eefde33a4f610a0629db363e3b057a5aff35"
     },
     {
       "file": "modules/mwc/runtime/index.cjs",
-      "size": 14355,
-      "sha256": "5aee3db4f1947f7968cf44db228fd105abec0f8c9325401b8a44ab67ae0b51bc"
+      "size": 14875,
+      "sha256": "8c647c10721192759eaf4c91f3db2774b79d59813b88089d12cba546198817f4"
     },
     {
       "file": "modules/mwc/runtime/owner-rpc.cjs",
@@ -2446,8 +2756,8 @@
     },
     {
       "file": "modules/sol/adapter.cjs",
-      "size": 16647,
-      "sha256": "75877657e75fe8886c5e40c68ce0af977054a3ccf7634ed15130fbd892352b6c"
+      "size": 17453,
+      "sha256": "b23fbaeaf7cc7b49f741a4e55a01a8e9ab8173bacddcc6dd37271a50f77d7e9b"
     },
     {
       "file": "modules/terracoin/frontend/index.ts",
@@ -2555,6 +2865,26 @@
       "sha256": "debdcc787809434846b79ea90e0fa6a6f4fa952d5bbf20cf89a55553b3a7e65f"
     },
     {
+      "file": "modules/zano/compat/README.md",
+      "size": 1416,
+      "sha256": "ca5925cafd3fe2a2ff836bb878c09f9f6767cddaa2a8cc8277441e9151c64fe4"
+    },
+    {
+      "file": "modules/zano/compat/request-legacy-full-blocks.patch",
+      "size": 3183,
+      "sha256": "a719d48d6aa3edc66847ad9c2f1aa8188bdc4e70e758a5a42f94a6978bb44f4f"
+    },
+    {
+      "file": "modules/zano/compat/zano-upstream-609-restore-height.patch",
+      "size": 3404,
+      "sha256": "aeee310baf4f144ed7d360bbf912559db3a67130983f174e674ed1d73551b103"
+    },
+    {
+      "file": "modules/zano/compat/zano-upstream-609-transport.patch",
+      "size": 1149,
+      "sha256": "31f19edf1ab7d3a17070700c048c2502114e388cacfcb855a6794473e47d8a52"
+    },
+    {
       "file": "modules/zano/frontend/index.ts",
       "size": 250,
       "sha256": "513787495ddb581451dfad162b1c4d280a3b3c019ecc45f3259fecd2218362b6"
@@ -2578,6 +2908,16 @@
       "file": "modules/zano/module.json",
       "size": 413,
       "sha256": "67c495ef776436e6c0eacb1ce427aa11c880377c4b896870330123a906a307b9"
+    },
+    {
+      "file": "modules/zano/native/zano_core_module.cpp",
+      "size": 16607,
+      "sha256": "e14915ed9994485c959df17de34e8c3056933e346126b11dac3c7f74a297cc7c"
+    },
+    {
+      "file": "modules/zano/native/zano_module_api.hpp",
+      "size": 495,
+      "sha256": "5c9b9dbb585f7df208093dcd6b91e519c4eed268bec9563068f40686b1596866"
     },
     {
       "file": "modules/zcash/frontend/engine.ts",
@@ -2613,11 +2953,6 @@
       "file": "modules/zcash/runtime/zip244.cjs",
       "size": 2056,
       "sha256": "ba2156f5aa7ae1f160a04b9fe588999124003b9742288a518aacb92672860d0c"
-    },
-    {
-      "file": "native-plugin-host/main.cpp",
-      "size": 2812,
-      "sha256": "ad482d856f7a4d844dbdfe6625617b2e3e3cabecb502167024cfc4a9c71e2e3a"
     },
     {
       "file": "native/core/CMakeLists.txt",
@@ -2663,6 +2998,11 @@
       "file": "native/core/src/wallet_vault_module.cpp",
       "size": 1188,
       "sha256": "3bb00e09a230c1a86b7e93e8080b31e5b0fb06cd2084e65c11864bbfcc92247f"
+    },
+    {
+      "file": "native-plugin-host/main.cpp",
+      "size": 2812,
+      "sha256": "ad482d856f7a4d844dbdfe6625617b2e3e3cabecb502167024cfc4a9c71e2e3a"
     },
     {
       "file": "ops/backend/ALTBASE-BALANCES.md",
@@ -2725,14 +3065,19 @@
       "sha256": "61437add0305bfb9da84038ab54e129cbd51732c93d4dddec22d3e8efad23c67"
     },
     {
+      "file": "ops/backend/zano-adapter-scan-info.patch",
+      "size": 3264,
+      "sha256": "f8f3d6dffac3ebf991855b0fcffd7b5125963b33017213ccabee9b01a73ce0c0"
+    },
+    {
       "file": "package-lock.json",
       "size": 355308,
-      "sha256": "0520b0e76f098cc060f89b3d8c2e80f25f0880faafa61ee94028fb3a5bb16454"
+      "sha256": "ef5bf2ef7c18faa4c1749b455260e698a25310d8eb2676c9d11293b046f80203"
     },
     {
       "file": "package.json",
       "size": 6000,
-      "sha256": "d5a48a3d5638ee6532f163e36a7e114e704d31c12c601d19a4fbaa25a7f1ee38"
+      "sha256": "b5dae033bb0c8e0387c00e6ee32cc500dc63f795b876a1999e217f87c2931536"
     },
     {
       "file": "plugin-sdk/altbase_plugin.h",
@@ -2901,8 +3246,8 @@
     },
     {
       "file": "scripts/qa-account-gui.cjs",
-      "size": 23831,
-      "sha256": "679ff3aed9d338beceee868804e7a6d893abc976502c7f9b0e728e71fc6b0fce"
+      "size": 24566,
+      "sha256": "ff736e1d54e73849fe077d7b24cfddd2f515048c548fc51dbed82124ff9d60ee"
     },
     {
       "file": "scripts/qa-account-icon-flow.cjs",
@@ -3591,8 +3936,8 @@
     },
     {
       "file": "src/pages/CoinDetails/CoinDetails.tsx",
-      "size": 13082,
-      "sha256": "f124e4a7f6b7891093c2fdaf1c16ecc2367e50a9b5982d90912035d6377bae97"
+      "size": 14019,
+      "sha256": "49a777a1de2beebfbaf6b1bbea43112e823b73487eeffad540a275956a2012f6"
     },
     {
       "file": "src/pages/ConfirmSeed/ConfirmSeed.tsx",
@@ -3641,8 +3986,8 @@
     },
     {
       "file": "src/pages/RestoreWallet/RestoreWallet.tsx",
-      "size": 4986,
-      "sha256": "ce9d98cbbbe7aace9d06824557f596038d4e72f2e94b62fcb221dc65792dca93"
+      "size": 5782,
+      "sha256": "b1e5c2fbe847897bcd6c99c4dd56a658306fccef64ad815883e000962c844fc2"
     },
     {
       "file": "src/pages/Send/AccountSend.tsx",
@@ -3691,8 +4036,8 @@
     },
     {
       "file": "src/services/coinApiService.ts",
-      "size": 54847,
-      "sha256": "8783e09f18e869b0359e992ff8a617efde932337583e6648924489ee5ca17f58"
+      "size": 55583,
+      "sha256": "a52264f38b0a126762e9b97184648f7972d885a334206c6a6f9b52b552e7d5a2"
     },
     {
       "file": "src/services/coinRuntimeCache.ts",
@@ -3736,8 +4081,8 @@
     },
     {
       "file": "src/services/nativeCoreService.ts",
-      "size": 21944,
-      "sha256": "1972df9790e5bb7db075626821d38e6a77e9c662eb426ad51f987495327c689d"
+      "size": 21977,
+      "sha256": "63815d6c4740641939d58601329f3a9e493e7d0e9ccb8ae569672116cef84e5c"
     },
     {
       "file": "src/services/nonsenseWalletService.ts",
@@ -3776,18 +4121,18 @@
     },
     {
       "file": "src/services/privacy/zanoPrivacyWalletService.ts",
-      "size": 36946,
-      "sha256": "8cce8039f3cf0bdbe5ecdb8497316eed2a1010454a6065a6d9df05a59fcdb1d8"
+      "size": 39402,
+      "sha256": "146b53d4fee09118de6ecd5d25724dd0a9c7c799a1bfe1181fc8ff5fb5e9d188"
     },
     {
       "file": "src/services/privacyBirthService.ts",
-      "size": 4746,
-      "sha256": "00f11ccb4af1407ce803bae6862ff7b6e5923905bbe0e3f4160b269f48059f0c"
+      "size": 9314,
+      "sha256": "a5da3a5183c6d82fd81438e8b1b0dd8cfa47f2d2919edf64be57f2a4f399ff92"
     },
     {
       "file": "src/services/privacyCacheService.ts",
-      "size": 27043,
-      "sha256": "3581136368f230342d4197c1516eed1ff5a76566278097c7e8bc6e3f4ae5dade"
+      "size": 27178,
+      "sha256": "9241fae0ec0bdb3e52bea7110ab00c8c2ae8ba925b086f1bb992693e2dc70828"
     },
     {
       "file": "src/services/privacyWalletService.ts",
@@ -3826,8 +4171,8 @@
     },
     {
       "file": "src/services/walletService.ts",
-      "size": 21656,
-      "sha256": "67906745bf32dd54e758944aadd201904dfd70f3f13b40af20af7f843b0fd106"
+      "size": 21868,
+      "sha256": "9bb98ee421cf02a1d4f3841a70589e8828f10ffe5e1e995c748e1266784ec92b"
     },
     {
       "file": "src/services/walletSnapshotService.ts",
@@ -3841,13 +4186,13 @@
     },
     {
       "file": "src/store/authStore.ts",
-      "size": 8585,
-      "sha256": "868bdd4106628a4d120a36c2b5581da28934af0963f06cc790974202d968088a"
+      "size": 8611,
+      "sha256": "9a49d0b02619ed3fdd7e4ce627c6aa0d88b1dac52bc4d45a4650a5efa697d7d3"
     },
     {
       "file": "src/store/coinStore.ts",
-      "size": 213760,
-      "sha256": "bedc9aef10bcdf22e1378030cffe4b3f73ff7b52ff972a4f819e0d8083618d12"
+      "size": 215539,
+      "sha256": "eb7e2eb444f0b2d10557374cdf7d26a075af3f214eaeb38349fa05c564fa8b77"
     },
     {
       "file": "src/store/settingsStore.ts",
@@ -3976,8 +4321,8 @@
     },
     {
       "file": "src/utils/i18n.ts",
-      "size": 106813,
-      "sha256": "7766051f7afece85385a848e4681dbda33d019c7dc5535a2f7e9f42a7af1baae"
+      "size": 108484,
+      "sha256": "2f0b5b37282d65905f655f6ca060dfef777428bcc0b21e22e5905ff9a32d547f"
     },
     {
       "file": "src/utils/nonsenseMaxPlan.ts",
@@ -4266,8 +4611,8 @@
     },
     {
       "file": "tests/balance-store.test.cjs",
-      "size": 8999,
-      "sha256": "0b62faf13a10eecbd384a1a3ea87abc6d122d55057bc4a17a4966498008dd2bb"
+      "size": 9745,
+      "sha256": "1607f4ca7fe4eae097a7ecd9e643fca890f6e6e20c1ffc9db91ea71ca6e2d344"
     },
     {
       "file": "tests/boundaries.test.cjs",
@@ -4436,8 +4781,8 @@
     },
     {
       "file": "tests/mwc-submission.test.cjs",
-      "size": 6119,
-      "sha256": "56487780855ebaca8a002e560bc904df21e64d6fd4932e5fd0e4db7ae1eef0b0"
+      "size": 8818,
+      "sha256": "ad3a2bd64e3c951e1d72874f6e654244d2d7b2f00e1aeb987cdc47a996273def"
     },
     {
       "file": "tests/native-core-protocol.test.cjs",
@@ -4501,13 +4846,13 @@
     },
     {
       "file": "tests/session-races.test.cjs",
-      "size": 10808,
-      "sha256": "ea00c31f52a7c2826e91d54f5a0f8ac21e58a04c590bc24227a9ed1c18795e29"
+      "size": 10843,
+      "sha256": "5b5858f98948b782957e8a454c32d89373bec693b0f657fdaad6bf9b97d9b590"
     },
     {
       "file": "tests/solana-tokens.test.cjs",
-      "size": 9820,
-      "sha256": "6ccada8b6b19c2a7a240a8e7527056802e3aca2cb58f0c777de7823dbab84a74"
+      "size": 10763,
+      "sha256": "9dbb831552dbccfb0f17d107f0dcccdd4f0f80f758121d8eb3f077139b3528f4"
     },
     {
       "file": "tests/token-icons.test.cjs",
@@ -4538,6 +4883,16 @@
       "file": "tests/xelis-submission.test.cjs",
       "size": 5704,
       "sha256": "e66e6bd10ccc8976873ac1f80e6cf17013e04e9487e537c8751c089f3c905a58"
+    },
+    {
+      "file": "tests/zano-birth-date.test.cjs",
+      "size": 3131,
+      "sha256": "383e67124a48b9371a3b7cfc25f01bec5efa64c45916e2ce953ed90ca25565fe"
+    },
+    {
+      "file": "tests/zano-recovery-history.test.cjs",
+      "size": 2181,
+      "sha256": "85b4ca428efeb5928b176342066535e160f2c00ee6c6074b659fe57f807f2c60"
     },
     {
       "file": "tsconfig.app.json",
@@ -5255,11 +5610,6 @@
       "sha256": "361389f7c5c5e493c2af0e89333b4dce12cf6f4c8901b30f035475d2c0215473"
     },
     {
-      "file": "vendor/elliptic-6.6.1-altbase.1/lib/elliptic.js",
-      "size": 371,
-      "sha256": "4e8c1663591fb20084135f56edbb5aa7425f2b4e6e11f70c23a94c94f7f6d946"
-    },
-    {
       "file": "vendor/elliptic-6.6.1-altbase.1/lib/elliptic/curve/base.js",
       "size": 9202,
       "sha256": "14aeb577b6509519d50c2c3f6c17faeef3e29d4fe126c8b60435f547fa76a2f5"
@@ -5328,6 +5678,11 @@
       "file": "vendor/elliptic-6.6.1-altbase.1/lib/elliptic/utils.js",
       "size": 2411,
       "sha256": "3eb8452d1321ec02862fe00a6afa69b12e6ef7d6633108919f1d4f3b069be90b"
+    },
+    {
+      "file": "vendor/elliptic-6.6.1-altbase.1/lib/elliptic.js",
+      "size": 371,
+      "sha256": "4e8c1663591fb20084135f56edbb5aa7425f2b4e6e11f70c23a94c94f7f6d946"
     },
     {
       "file": "vendor/elliptic-6.6.1-altbase.1/package.json",

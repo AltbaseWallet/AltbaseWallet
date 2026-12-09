@@ -96,6 +96,17 @@ test('a current account balance is visible before its indexed history arrives',a
   }
 })
 
+test('a settled UTXO balance is visible while its history is unavailable', async () => {
+  const coin = {id:'bitcoin',address:'funded',balance:'0',spendableBalance:'0',status:'active',enabled:true,satsPerCoin:1e8}
+  for (const [networkHeaders, networkSpendable, expected] of [[104,'200000000','2'], [105,'200000000','0'], [104,'0','0']]) {
+    const store = await fixture({}, undefined, {coin,networkHeaders,networkBalance:'200000000',networkSpendable})
+    await store.getState().loadCoins({forceBalances:true,onlyCoinIds:['bitcoin'],skipHistoryRefresh:true,skipIncomingHistoryFetch:true})
+    const refreshed = store.getState().coins[0]
+    assert.equal(refreshed.balance,expected)
+    assert.equal(refreshed.spendableBalance,expected)
+  }
+})
+
 test('Altbase keeps locked rewards in the total through a pending debit and balance poll', async () => {
   const coin = {id:'altbase',address:'funded',walletEngine:'altbase-account',balance:'6',spendableBalance:'5',
     status:'active',enabled:true,satsPerCoin:1e18}
