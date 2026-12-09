@@ -3,7 +3,7 @@ import { marketPriceService } from './marketPriceService'
 
 export type CachedCoinRuntime = Pick<
   Coin,
-  'id' | 'priceUsd' | 'priceUpdatedAt' | 'balance' | 'spendableBalance' | 'fiatValue' | 'status' | 'enabled' | 'favorite'
+  'id' | 'priceUsd' | 'priceUpdatedAt' | 'balance' | 'balanceVerified' | 'spendableBalance' | 'fiatValue' | 'status' | 'enabled' | 'favorite'
 > & Partial<Pick<Coin, 'networkId'>>
 
 export const toCachedCoinRuntime = (coin: Coin): CachedCoinRuntime => ({
@@ -12,6 +12,7 @@ export const toCachedCoinRuntime = (coin: Coin): CachedCoinRuntime => ({
   priceUsd: coin.priceUsd,
   priceUpdatedAt: coin.priceUpdatedAt,
   balance: coin.balance,
+  balanceVerified: coin.balanceVerified,
   spendableBalance: coin.spendableBalance,
   fiatValue: coin.fiatValue,
   status: coin.status,
@@ -32,6 +33,7 @@ export const applyCachedCoinRuntime = (base: Coin, stored?: Partial<CachedCoinRu
     priceUsd: runtime?.priceUsd ?? base.priceUsd,
     priceUpdatedAt: runtime?.priceUpdatedAt ?? base.priceUpdatedAt,
     balance: runtime?.balance ?? base.balance,
+    balanceVerified: runtime?.balanceVerified ?? base.balanceVerified,
     spendableBalance: runtime?.spendableBalance ?? base.spendableBalance,
     fiatValue: runtime?.fiatValue ?? base.fiatValue,
     status: runtime?.status === 'awaiting-network' ? base.status : runtime?.status ?? base.status,

@@ -4,6 +4,8 @@
 
 - Keep locked Altbase Coin rewards in the total balance when sending ALTB. Pending outgoing transfers reduce the available balance while the node confirms them.
 - Show the amount available to send on the Altbase Coin page when part of the total is locked.
+- Show unavailable wallet balances as unverified, including when a node reports an active network while its balance read fails.
+- Connect the packaged Zano core library to the native wallet bridge so Zano can derive receiving addresses and scan balances from the shared module installation.
 - Document the [node index required to report locked ALTB rewards](ops/backend/ALTBASE-BALANCES.md) and the checks for rebuilding it from canonical blocks.
 
 ## 0.1.16

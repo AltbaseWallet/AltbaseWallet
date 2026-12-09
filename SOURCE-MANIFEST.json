@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-08T23:28:52.087411+00:00",
+  "at": "2026-12-09T00:48:10.808222+00:00",
   "version": "0.1.16",
   "protectedSourceIncluded": false,
   "credentialScanPassed": true,
@@ -26,8 +26,8 @@
     },
     {
       "file": "CHANGELOG.md",
-      "size": 9188,
-      "sha256": "b658ec1d332bd00595003103ded71b5eaa9365b9cda0864791fcb2fa74f08b9c"
+      "size": 9479,
+      "sha256": "d209b1ac84cede10eb78d25950ef4d3cdbc2678d315e82835db97a80ef4493b2"
     },
     {
       "file": "GITHUB-REPOSITORIES.json",
@@ -1076,8 +1076,8 @@
     },
     {
       "file": "electron/native-module-layout.cjs",
-      "size": 3094,
-      "sha256": "11151f4be938950afc74f17b42fec47c16ca737fc20d74091d7952c470347ad2"
+      "size": 3447,
+      "sha256": "4e91ff8c42a8f8d444c14a929ba6d1c04c13591c5e7d9c9e93915d508e9db20f"
     },
     {
       "file": "electron/open-module-directory.cjs",
@@ -3696,8 +3696,8 @@
     },
     {
       "file": "src/services/coinRuntimeCache.ts",
-      "size": 1596,
-      "sha256": "44ce485b02e96903061a7589403583e4f815e3cd0fa7de561393ba2ff6486c00"
+      "size": 1728,
+      "sha256": "5dd722987685f19c8fccf720d7252dbc984f434014799d07b5384980d1808413"
     },
     {
       "file": "src/services/coinService.ts",
@@ -3846,8 +3846,8 @@
     },
     {
       "file": "src/store/coinStore.ts",
-      "size": 213881,
-      "sha256": "2701fa794e2c99047c0d9167974346673a63ec4893f0e9c5e6ae36bb40d67b4d"
+      "size": 213760,
+      "sha256": "bedc9aef10bcdf22e1378030cffe4b3f73ff7b52ff972a4f819e0d8083618d12"
     },
     {
       "file": "src/store/settingsStore.ts",
@@ -3871,8 +3871,8 @@
     },
     {
       "file": "src/types/coin.ts",
-      "size": 2219,
-      "sha256": "2b6fb9a5556daf7f25458e03a8c42e6cdcab1658efe225d0a83c997be34954f3"
+      "size": 2247,
+      "sha256": "defe995ed018f3ec0332acb035a3117ff407e5e9d70c76a26cda045b54fac151"
     },
     {
       "file": "src/types/crypto.ts",
@@ -3996,8 +3996,8 @@
     },
     {
       "file": "src/utils/privacyBalanceDisplay.ts",
-      "size": 1358,
-      "sha256": "428da30866cfe9bdab69ec9ae4e1708989a802d2fad55ba1b8a59bd6a4bcd628"
+      "size": 1530,
+      "sha256": "a6afc146edfe003e3cbda094fa171ca3b2d1f308c7a78e6c7504d5b1860373f8"
     },
     {
       "file": "src/utils/privacyCoins.ts",
@@ -4266,8 +4266,8 @@
     },
     {
       "file": "tests/balance-store.test.cjs",
-      "size": 8107,
-      "sha256": "226fbe2798739b0ea8593bf6cd07957e56b281159768a0e446de479c7248b90b"
+      "size": 8999,
+      "sha256": "0b62faf13a10eecbd384a1a3ea87abc6d122d55057bc4a17a4966498008dd2bb"
     },
     {
       "file": "tests/boundaries.test.cjs",
@@ -4443,6 +4443,11 @@
       "file": "tests/native-core-protocol.test.cjs",
       "size": 3758,
       "sha256": "cb63ce03bd919372715958ce5e6800246ce3a04c212da9af0458b000f1329336"
+    },
+    {
+      "file": "tests/native-module-layout.test.cjs",
+      "size": 1660,
+      "sha256": "59bb6bdf9567d6652adefe644ae2f60f25e87bdf3bbeb653d6e81a693f6494b3"
     },
     {
       "file": "tests/native-vault-source.test.cjs",

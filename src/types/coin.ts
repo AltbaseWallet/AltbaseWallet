@@ -37,6 +37,7 @@ export type Coin = {
   ticker: string
   iconUrl?: string
   balance: string
+  balanceVerified?: boolean
   /** Amount currently unlocked/spendable. Privacy coins can have balance > spendable while incoming funds mature. */
   spendableBalance?: string
   fiatValue?: number

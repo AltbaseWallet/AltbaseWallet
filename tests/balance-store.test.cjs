@@ -109,3 +109,18 @@ test('Altbase keeps locked rewards in the total through a pending debit and bala
   assert.equal(store.getState().coins[0].balance,'1')
   assert.equal(store.getState().coins[0].spendableBalance,'0')
 })
+
+test('a responsive chain can have an unavailable balance, distinct from a network-confirmed zero', async () => {
+  const coin = {id:'altbase',address:'funded',walletEngine:'altbase-account',balance:'0',spendableBalance:'0',
+    balanceVerified:true,status:'active',enabled:true,satsPerCoin:1e18}
+  const display = (await bundle('src/utils/privacyBalanceDisplay.ts', {})).privacyBalanceDisplay
+  for (const [networkBalance, expected] of [[undefined,false], ['0',true]]) {
+    const store = await fixture({}, undefined, {coin,networkBalance})
+    store.setState({coins:[coin]})
+    await store.getState().loadCoins({forceBalances:true,onlyCoinIds:['altbase'],skipHistoryRefresh:true})
+    const current = store.getState().coins[0]
+    assert.equal(current.status,'active')
+    assert.equal(current.balanceVerified,expected)
+    assert.equal(display(current,'ready').hideZero,!expected)
+  }
+})

@@ -18,15 +18,24 @@ function nativeModuleLayout(directory) {
   }
   const exe = path.join(shared, executable)
   if (!fs.statSync(exe).isFile() || fs.lstatSync(exe).isSymbolicLink()) throw Error('Native module bridge is missing')
-  // The released bridge opens Monero explicitly beside its executable. Link
-  // that ABI dependency to the real module file, rather than retaining a
-  // second private executable copy. Windows uses a same-volume hard link.
-  for (const entry of metadata.adjacentLibraries || []) {
-    const suffix = { linux: '.so', win32: '.dll', darwin: '.dylib' }[process.platform]
-    if (entry.module !== 'monero' || entry.file !== 'altbase_monero_wallet' + suffix) throw Error('Unsupported adjacent native dependency')
+  const suffix = { linux: '.so', win32: '.dll', darwin: '.dylib' }[process.platform]
+  const zanoCore = (process.platform === 'win32' ? '' : 'lib') + 'altbase_zano_core' + suffix
+  const permitted = new Map([
+    ['monero', 'altbase_monero_wallet' + suffix],
+    ['zano', zanoCore],
+  ])
+  const adjacent = [...(metadata.adjacentLibraries || [])]
+  // The native bridge looks for these libraries beside its executable.
+  // Older manifests already declare Monero but omit the Zano core library.
+  if (metadata.libraryDirectories.includes('zano') && fs.existsSync(path.join(root, 'zano', zanoCore))
+    && !adjacent.some(entry => entry.module === 'zano')) {
+    adjacent.push({ module: 'zano', file: zanoCore })
+  }
+  for (const entry of adjacent) {
+    if (permitted.get(entry.module) !== entry.file) throw Error('Unsupported adjacent native dependency')
     const source = path.join(root, entry.module, entry.file), link = path.join(shared, entry.file)
     const stat = fs.lstatSync(source)
-    if (!stat.isFile() || stat.isSymbolicLink()) throw Error('Monero module binary is unavailable')
+    if (!stat.isFile() || stat.isSymbolicLink()) throw Error(entry.module + ' module binary is unavailable')
     let matches = false
     try {
       const installed = fs.statSync(link)

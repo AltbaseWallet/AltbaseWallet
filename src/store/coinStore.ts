@@ -617,9 +617,11 @@ const balanceStringFromSnapshot = (
 ) => {
   const addressBalances = addresses
     .map((address) => coinSnapshot?.balances?.[address])
-    .filter((item): item is NonNullable<typeof item> => Boolean(item))
+    .filter((item): item is NonNullable<typeof item> => item?.balance != null || item?.balance_spendable != null)
+  const walletBalance = coinSnapshot?.walletBalance
+  const hasWalletBalance = walletBalance?.balance != null || walletBalance?.balance_spendable != null
   const partialPluginBalance = coin.walletEngine === 'plugin' && addressBalances.length !== addresses.length
-  if (partialPluginBalance && !coinSnapshot?.walletBalance) return null
+  if (partialPluginBalance && !hasWalletBalance) return null
   if (isAccountCoin(coin) && !partialPluginBalance && addressBalances.length > 0) {
     const units = addressBalances.reduce(
       (sum, item) => sum + atomicAmountToBigInt(item.balance ?? item.balance_spendable),
@@ -627,18 +629,14 @@ const balanceStringFromSnapshot = (
     )
     return fromBaseUnits(units, decimalsForSatsPerCoin(coin.satsPerCoin ?? 100_000_000))
   }
-  const walletBalance = coinSnapshot?.walletBalance
-  if (walletBalance) {
+  if (hasWalletBalance) {
     return fromBaseUnits(
       atomicAmountToBigInt(walletBalance.balance ?? walletBalance.balance_spendable),
       decimalsForSatsPerCoin(coin.satsPerCoin ?? 100_000_000),
     )
   }
-  const sourceBalances = addressBalances.length > 0
-    ? addressBalances
-    : (addresses.length === 0 ? [coinSnapshot?.walletBalance].filter((item): item is NonNullable<typeof item> => Boolean(item)) : [])
-  if (sourceBalances.length === 0) return null
-  const units = sourceBalances.reduce(
+  if (addressBalances.length === 0) return null
+  const units = addressBalances.reduce(
     (sum, item) => sum + atomicAmountToBigInt(item.balance ?? item.balance_spendable),
     0n,
   )
@@ -2361,6 +2359,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
         status,
         recoveryProgress: statusKeepsRecoveryProgress(status) ? recoveryProgress : undefined,
         balance: visibleBalance,
+        balanceVerified: balanceFromServer,
         spendableBalance: visibleSpendable,
         priceUsd,
         fiatValue: typeof priceUsd === 'number' ? priceUsd * balanceNum : coin.fiatValue,
@@ -2709,33 +2708,19 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
           return { id: c.id, rawStatus, balance, spendableBalance, balanceFromServer }
         }
         const utxoFallback = await resolveUtxoSnapshotBalance(c, coinSnapshot, addresses)
-        if (utxoFallback) {
-          coinSnapshot = utxoFallback.coinSnapshot
+        if (utxoFallback) coinSnapshot = utxoFallback.coinSnapshot
+        for (const item of snapshotBalancesForAddresses(coinSnapshot, addresses)) {
           noteServerPendingIncoming(
             serverPendingIncomingTxidsByCoin,
             serverPendingIncomingWithoutTxids,
             serverRepresentedTxidsByCoin,
             c.id,
-            utxoFallback.balance,
+            item,
           )
-          const nextBalance = balanceStringFromSnapshot(c, coinSnapshot, addresses)
-          balance = nextBalance ?? '0'
-          spendableBalance = spendableStringFromSnapshot(c, coinSnapshot, addresses) ?? balance
-          balanceFromServer = true
         }
-        const balances = snapshotBalancesForAddresses(coinSnapshot, addresses)
-        if (balances.length > 0) {
-          for (const item of balances) {
-            noteServerPendingIncoming(
-              serverPendingIncomingTxidsByCoin,
-              serverPendingIncomingWithoutTxids,
-              serverRepresentedTxidsByCoin,
-              c.id,
-              item,
-            )
-          }
-          const nextBalance = balanceStringFromSnapshot(c, coinSnapshot, addresses)
-          balance = nextBalance ?? '0'
+        const nextBalance = balanceStringFromSnapshot(c, coinSnapshot, addresses)
+        if (nextBalance !== null) {
+          balance = nextBalance
           spendableBalance = spendableStringFromSnapshot(c, coinSnapshot, addresses) ?? balance
           balanceFromServer = true
         }
@@ -3539,6 +3524,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
         status,
         recoveryProgress: statusKeepsRecoveryProgress(status) ? recoveryProgress : undefined,
         balance,
+        balanceVerified: f ? f.balanceFromServer && !preserveCurrentSpendableBalance : current.balanceVerified,
         spendableBalance,
         priceUsd,
         fiatValue,
@@ -3674,7 +3660,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
     const computedCoinsToSave = uncoveredIncomingBalanceCoins.size === 0
       ? nextCoins
       : nextCoins.map((coin) => uncoveredIncomingBalanceCoins.has(coin.id)
-        ? beforeFinalById.get(coin.id) ?? coin
+        ? { ...(beforeFinalById.get(coin.id) ?? coin), balanceVerified: false }
         : coin)
     const coinsToSave = staleAfterIncomingHistory
       ? (get().coins.length > 0 ? get().coins : await coinService.getCoins()).map((coin) => {
@@ -3820,7 +3806,11 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
           const next = current.map((coin) => {
             if (!deferredIds.has(coin.id)) return coin
             const coinSnapshot = snapshot.coins[coin.id]
-            if (!coinSnapshot) return coin
+            if (!coinSnapshot && !includeBalances) return coin
+            if (!coinSnapshot) {
+              touched = true
+              return { ...coin, balanceVerified: false }
+            }
             touched = true
             const status = coinSnapshot.network
               ? statusWithPrivacyRuntime(coin, networkToStatus(coinSnapshot.network))
@@ -3829,9 +3819,10 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
               nextLastActiveAt[coin.id] = now
               nextFailures[coin.id] = 0
             }
-            let balance = includeBalances
-              ? balanceStringFromSnapshot(coin, coinSnapshot, deferredItemsByCoin.get(coin.id) ?? []) ?? coin.balance
-              : coin.balance
+            const refreshedBalance = includeBalances
+              ? balanceStringFromSnapshot(coin, coinSnapshot, deferredItemsByCoin.get(coin.id) ?? [])
+              : null
+            let balance = refreshedBalance ?? coin.balance
             let spendableBalance = includeBalances
               ? spendableStringFromSnapshot(coin, coinSnapshot, deferredItemsByCoin.get(coin.id) ?? []) ?? balance
               : coin.spendableBalance
@@ -3938,6 +3929,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
               ...coin,
               status,
               balance,
+              balanceVerified: includeBalances ? refreshedBalance !== null : coin.balanceVerified,
               spendableBalance,
               priceUsd,
               fiatValue: typeof priceUsd === 'number' ? priceUsd * balanceNum : coin.fiatValue,
@@ -3963,7 +3955,7 @@ export const useCoinStore = create<CoinStore>((set, get) => ({
           const coinsToSave = uncoveredDeferredIncomingCoins.size === 0
             ? next
             : next.map((coin) => uncoveredDeferredIncomingCoins.has(coin.id)
-              ? current.find((item) => item.id === coin.id) ?? coin
+              ? { ...(current.find((item) => item.id === coin.id) ?? coin), balanceVerified: false }
               : coin)
           const saved = await coinService.saveRuntimeCoins(reconcilePrivacyRuntimeCommit(coinsToSave, get().coins))
           if (loadSeq !== coinLoadSeq || !stillSameWallet(expectedScope, expectedMnemonic)) return
